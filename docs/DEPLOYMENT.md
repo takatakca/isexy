@@ -1,3 +1,14 @@
+## 6 décembre 2026 — Échec de déploiement exact sur `isexy.ca`
+
+- GitHub `main` avant ce diagnostic : `f1b8539460f4bf654b8f9b1f66f259e39040fbde`. Render marque ce commit `live`, mais la sonde GitHub du domaine `isexy.ca` a lu des SHA plus anciens pendant 40 tentatives (run `47603501183`, smoke FAILED).
+- CI du run `47603427291` : Data API du schéma `isexy` a répondu HTTP 406. La nouvelle CI extrait seulement le **code** d'erreur PostgREST, jamais sa réponse/une clé.
+- `.github/workflows/ci-cd.yml` garde un échec strict lorsque `release.json` ne sert pas le SHA attendu; ses diagnostics lisent désormais aussi Render et la Data API après échec. **Aucune bascule, publication forcée, migration, paiement ou émission extérieure** ici.
+- Coolify app historiquement documentée : `vuvhnbmedq5gr4sajmsx2cg7`. Vérifier le dernier build, les déclencheurs GitHub, DNS/TLS et les variables de build. Ne pas attribuer automatiquement le problème à DNS.
+- Procédure complète `docs/LIVE_RELEASE_RECOVERY.md`; note Drive https://docs.google.com/document/d/1HMI1tqQWs8txveItJnSqJ9Zb7P5i-uYGlYHWE_kq40w/edit?usp=drivesdk.
+- Backend : 0001–0016 déjà appliquées à TAKATAK V1; ne pas rejouer. 25 fonctions ISEXY ACTIVE. Conflit architecture PostgreSQL Coolify/V1 non arbitré.
+
+---
+
 ## Déploiement vérifié — 22 octobre 2026
 
 - `https://isexy.ca` et `https://www.isexy.ca` sont servis par Coolify

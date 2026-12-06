@@ -1,3 +1,38 @@
+# RELÈVE PRIORITAIRE — 6 décembre 2026 (LIVE seulement)
+
+**Repo** : `takatakca/isexy` sur `main`. **Dernier SHA avant diagnostic** : `f1b8539460f4bf654b8f9b1f66f259e39040fbde`. Cette intervention ajoute un commit; relire le HEAD actuel.
+
+## Tâche terminée
+Analyse des logs GitHub des runs `47603501183` (SHA public différent malgré 40 lectures; Render `live`) et `47603427291` (PostgREST HTTP 406). Ajout de diagnostics non destructifs au `smoke-test`, sans modifier son exigence d'un SHA public exact, puis création de `docs/LIVE_RELEASE_RECOVERY.md`. Note Drive : https://docs.google.com/document/d/1HMI1tqQWs8txveItJnSqJ9Zb7P5i-uYGlYHWE_kq40w/edit?usp=drivesdk.
+
+## Fichiers modifiés
+`.github/workflows/ci-cd.yml`, `docs/LIVE_RELEASE_RECOVERY.md`, `WORKLOG.md`, `docs/PROJECT_STATUS.md`, `docs/TASK_QUEUE.md`, `docs/AGENT_HANDOFF.md`, `docs/DEPLOYMENT.md`, `docs/DECISIONS.md`.
+
+## Vérifications et état des services
+- GitHub : `main`, PR/issues ouvertes (aucune), 8 derniers commits, logs d'échec exacts, autres checks CI verts.
+- Render : service `srv-db37s2s9v7es73b8g60g`, `main`, autoDeploy `yes`, `f1b85394` `live` au contrôle.
+- Public : `isexy.ca` a renvoyé un ancien SHA dans la CI. Dernier SHA exact **non confirmé publiquement**; problème de publication à résoudre dans Coolify `vuvhnbmedq5gr4sajmsx2cg7`.
+- TAKATAK V1 : migrations ISEXY 0001–0016 déjà présentes et 25 fonctions ACTIVE. **Ne rien rejouer ni réécrire.**
+- Drive : nouvelle relève liée ci-dessus; anciennes notes KLEAN d'octobre historiques et non preuve actuelle.
+- Aucun achat, paiement, remboursement, courriel, SMS, appel, test fournisseur ni quota reset effectué. Secrets non lus ni affichés.
+
+## Travail en cours / blocages
+1. Accès LIVE Coolify pour vérifier SHA/branche/webhook/build/DNS/TLS; ne pas modifier DNS ou basculer l'hébergement sans décision.
+2. HTTP 406 de PostgREST : vérifier l'URL du projet et l'exposition du schéma `isexy`, sans ajouter de nouveau projet.
+3. Conflit d'architecture : backend existant V1/Supabase PostgreSQL contre souhait auto-hébergé Coolify; décision du propriétaire nécessaire avant toute migration.
+4. Secrets LIVE Stripe, Cron, Twilio, SMTP, TURN, IA : contrôle de *présence uniquement*; aucune rotation/révocation; aucune communication/achat sans oui par item.
+5. Livraison fournisseur Cuba, IAP, Auth, 18+, parcours réels restent non certifiés.
+
+## Prochaine action exacte
+1. Lire le HEAD `main` et les jobs CI de ce diagnostic (le smoke peut rester rouge tant que Coolify sert l'ancien SHA); récupérer les SHA Render et public **sans les confondre**.
+2. Avec accès Coolify légitime, inspecter l'application `vuvhnbmedq5gr4sajmsx2cg7`, GitHub App et logs d'auto-déploiement, puis faire corriger la publication autorisée.
+3. Réconcilier les réglages Data API `isexy` et le service Coolify. Vérifier le statut Cron à partir des journaux seulement.
+4. Documenter les preuves dans GitHub + note Drive ci-dessus; ne lever les autres P0 qu'avec contrôles LIVE effectivement autorisés.
+
+**Règles permanentes** : pas d'achat, pas d'envoi externe sans « oui » de Matt **par item**. LIVE seulement. Aucun changement du backend V1, secrets, DNS ou migrations par supposition.
+
+---
+
 # RELÈVE IMMÉDIATE — 16 octobre 2026, boost Stripe transactionnel
 
 **Dépôt :** `takatakca/isexy`, branche `main`.

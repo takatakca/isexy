@@ -1,3 +1,18 @@
+## Reprise vérifiée au 6 décembre 2026 — preuve de LIVE
+
+- Avant cette mise à jour, `main` était `f1b8539460f4bf654b8f9b1f66f259e39040fbde` (uniquement documentation récente; base applicative `1509e220`). `AGENTS.md`, `WORKLOG.md`, PR/issues et CI ont été relus; aucune PR ni issue ouverte.
+- GitHub Actions `47603501183` : build, TS/Deno, sécurité et migration *sur stand-in* réussis; **échec smoke du site public**. Le domaine `isexy.ca` n'a pas servi `f1b85394` pendant le contrôle; les SHA observés sont `1509e220` puis `4b7b7e9f`.
+- GitHub Actions `47603427291` : API Supabase `isexy` HTTP 406. Causes à inspecter : bonne URL/projet et schéma exposé dans PostgREST; aucun changement de base autorisé pour contourner cette erreur.
+- Render affiche `f1b85394` `live`; **la cible principale est Coolify et n'est pas prouvée synchronisée**. Le diagnostic ne prétend pas que Render = `isexy.ca`.
+- Supabase TAKATAK V1 reste le backend observé. Migrations 0001–0016 déjà enregistrées, 25 fonctions ISEXY actives. **Aucun re-run SQL**, nouveau projet, bascule vers PostgreSQL auto-hébergé ni modification des clés Stripe.
+- Correctif livré : diagnostics read-only du smoke test permettant d'identifier séparément le SHA Render/public et le code d'erreur PostgREST, sans masquer les erreurs.
+- **Règles du propriétaire : LIVE seulement**, aucun achat, remboursement, SMS, courriel, appel ou envoi externe sans « oui » explicite de Matt **par item**. Aucun de ces actes n'a été réalisé ici.
+- Relève parallèle vérifiée : [Google Drive](https://docs.google.com/document/d/1HMI1tqQWs8txveItJnSqJ9Zb7P5i-uYGlYHWE_kq40w/edit?usp=drivesdk), [procédure de diagnostic](https://github.com/takatakca/isexy/blob/main/docs/LIVE_RELEASE_RECOVERY.md).
+
+**Blocages** : présence des paramètres LIVE, déploiement réel Coolify, architecture PostgreSQL cible, Cron non destructif et tests fournisseurs autorisés. Ne déclarer le produit ni l'intégralité des fonctionnalités à 100 %.
+
+---
+
 ## Reprise vérifiée — 5 décembre 2026
 
 Audit en lecture seule effectué par Taktak à partir de GitHub et de TAKATAK V1.

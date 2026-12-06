@@ -13,6 +13,13 @@ Aucune tâche de cette liste ne justifie de rejouer les migrations 0001–0016.
 - Le job de publication V1 du run CI a SKIPPED ses étapes. La production a été vérifiée séparément en lecture seule; ne pas confondre les deux preuves.
 - Les deux fonctions dangereuses `isexy-seed-profiles` et `isexy-subscription-resets` restent en quarantaine/non publiées. Ne pas les activer sans revue explicite.
 
+## Diagnostic actualisé — 6 décembre 2026
+
+- **SHA public non réconcilié :** CI `47603501183` rouge (site `isexy.ca` sur `1509e220` puis `4b7b7e9f` au lieu du HEAD `f1b85394`). Render `f1b85394` live mais n'est pas une preuve du domaine. Diagnostiquer Coolify service `vuvhnbmedq5gr4sajmsx2cg7`.
+- **Data API instable/mal configurée :** CI `47603427291` HTTP 406. Vérifier correspondance clé publique/URL et exposition `isexy` dans PostgREST; ne pas réexécuter 0013–0016.
+- **Action de code livrée :** diagnostics supplémentaires du smoke test sans affaiblir les échecs (sha Render/domaine, HTTP GET API, code PostgREST sécurisé), plus runbook `docs/LIVE_RELEASE_RECOVERY.md`.
+- **Interdits maintenus :** LIVE seulement; aucun achat, paiement, remboursement ou communication externe sans autorisation explicite de Matt pour chaque item.
+
 ## Priorités restantes
 
 | Priorité | Tâche | Critère d'acceptation / garde-fou |

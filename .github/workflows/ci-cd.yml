@@ -383,6 +383,25 @@ jobs:
             echo "::notice::Release was superseded by $current_main during this test; checking belongs to the new run."
             exit 0
           fi
+          # Read-only LIVE diagnostics. This does not purchase, send mail/SMS,
+          # trigger a provider operation, or change hosting configuration.
+          render_sha=$(curl -fsS --max-time 12 --retry 1 \
+            "https://isexy.onrender.com/release.json?version=$EXPECTED_COMMIT" |
+            node -e 'let s="";process.stdin.on("data",x=>s+=x).on("end",()=>{try{const v=JSON.parse(s).commit;process.stdout.write(typeof v==="string"&&/^[0-9a-f]{40}$/.test(v)?v:"")}catch{}})' || true)
+          echo "::notice::LIVE release proof: expected=$EXPECTED_COMMIT public=${current:-unknown} render=${render_sha:-unknown}"
+          if [ "$render_sha" = "$EXPECTED_COMMIT" ]; then
+            echo "::error::Render serves the expected release; the public isexy.ca deployment is behind. Inspect Coolify app vuvhnbmedq5gr4sajmsx2cg7, GitHub trigger, build-time SHA, and domain routing. Do not switch DNS without owner review."
+          else
+            echo "::error::Public site and/or Render fallback have not published the exact GitHub SHA. Inspect hosting build/deploy status."
+          fi
+          # A separate read-only GET keeps Data API availability visible even
+          # if the public release SHA gate fails first.
+          api_status=$(curl -sS --max-time 12 -o /tmp/isexy-api-on-release-fail.json -w '%{http_code}' \
+            "$SUPABASE_URL/rest/v1/ticket_categories?select=id&limit=1" \
+            -H "apikey: $ISEXY_PUBLISHABLE_KEY" \
+            -H "Authorization: Bearer $ISEXY_PUBLISHABLE_KEY" \
+            -H "Accept-Profile: isexy" || true)
+          echo "::notice::ISEXY LIVE Data API check during release mismatch: HTTP ${api_status:-unreachable}"
           echo "::error::$SITE_URL did not publish commit $EXPECTED_COMMIT within the smoke test window (active=${current:-unknown})."
           exit 1
 
@@ -396,8 +415,10 @@ jobs:
             -H "Accept-Profile: isexy")
           echo "ISEXY schema Data API → HTTP $code"
           if [ "$code" != "200" ]; then
-            # Do not print provider configuration or token in logs.
-            echo "::error::ISEXY database schema unavailable to the expected Data API client (HTTP $code)"
+            # Print only a safe PostgREST error *code*, never response details,
+            # API tokens, profile data, or untrusted provider text.
+            error_code=$(node -e 'const fs=require("fs");try{const x=JSON.parse(fs.readFileSync("/tmp/isexy-api-check.json","utf8"));const c=x.code;process.stdout.write(typeof c==="string"&&/^[A-Z0-9_]{2,30}$/.test(c)?c:"unknown")}catch{process.stdout.write("unknown")}')
+            echo "::error::ISEXY LIVE Data API returned HTTP $code, PostgREST code $error_code. For 406/PGRST106, check the configured API project and exposed schemas (isexy), not database migrations; do not switch the backend without approval."
             exit 1
           fi
 

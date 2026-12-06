@@ -97,3 +97,9 @@ Dernière revue : 2026-10-14.
     compatible qu'après succès des tests de migration, application
     checksummed et contrôle des permissions. Le statut `ACTIVE`
     ne remplace pas un vrai essai fournisseur sandbox.
+
+## Directives de reprise confirmées — 6 décembre 2026
+
+- **LIVE exclusivement** : aucune transaction en environnement test ou achat réel, remboursement, email, SMS, appel ou autre envoi externe sans un « oui » explicite de Matt **pour chaque item**. Un GET public de diagnostic ne constitue pas une action commerciale ni un contact avec un utilisateur.
+- **Exactitude du déploiement** : Render `live` ne prouve pas `isexy.ca`; une CI de smoke doit échouer si le SHA public n'est pas celui attendu, même pour un commit documentaire. Les diagnostics doivent distinguer Render, Coolify et PostgREST sans masquer un échec.
+- **Migration gelée** : toute décision de bascule Supabase PostgreSQL → PostgreSQL Coolify nécessite l'architecture approuvée; aucune base, rotation Stripe, écriture dans `public/auth`, ou réexécution de 0001–0016 sur simple hypothèse.
