@@ -1,5 +1,14 @@
 # ISEXY — File des tâches
 
+## Actualisation vérifiée — 6 décembre 2026
+
+- **P0 résolu : publication web.** Run `47615527673` a confirmé le SHA exact `9a23478c330a57810595be62edb540bb3d305cbb` sur `isexy.ca/release.json` (tentative 8); cinq routes principales HTTP 200.
+- **P0 restant : Data API.** HTTP 406 / `PGRST106`. Le rôle `authenticator` expose `public,graphql_public,rentauto,foodhub`, pas `isexy`. Les USAGE schema et SELECT sur `ticket_categories` sont déjà présents. Aucun SQL ou paramètre API modifié. Action propriétaire suivie dans [issue #10](https://github.com/takatakca/isexy/issues/10) : ajouter `isexy` à API Settings → Exposed schemas, vérifier grants/RLS, relancer CI.
+- **Supabase confirmé en lecture seule :** ACTIVE_HEALTHY, 16 migrations ISEXY, 25 fonctions ISEXY ACTIVE; ne pas rejouer les migrations.
+- **Concurrent direct :** DistantFrenz; différenciateur utile = question quotidienne « Real Talk ». Adaptation ISEXY suivie dans [issue #11](https://github.com/takatakca/isexy/issues/11), sans dévier du positionnement amitié/conversation.
+- **Toujours bloqué propriétaire :** accès Coolify actuel, arbitrage architecture V1 vs PostgreSQL auto-hébergé, présence secrets/Cron et autorisation item par item pour transactions/communications réelles.
+
+
 Mise à jour : 2026-12-05 — Taktak.
 Source de reprise : audit GitHub + TAKATAK V1, voir `docs/PROJECT_STATUS.md`.
 Aucune tâche de cette liste ne justifie de rejouer les migrations 0001–0016.
