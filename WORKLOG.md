@@ -1,3 +1,5 @@
+- 2026-12-05 | Taktak | main → direct commit | done (read-only production audit; project NOT certified 100%) | Verified main 1509e220, PR #2/#5/#6/#9 merged and 0 open PR/issues; CI 42370467080 success including live-site SHA, V1 Data API and edge-function smoke tests; production schema isexy has 74 tables and migrations 0001–0016 (0013–0016 applied 2026-11-07); all 25 isexy-* Edge Functions ACTIVE. V1 deploy job in that CI run was skipped, so current DB/function state was independently checked read-only. Direct live HTTP check unavailable from this session; no payment/email/phone test performed. | next: reconcile user’s new self-hosted-PostgreSQL-on-Coolify rule with repo’s existing Supabase TAKATAK V1 architecture; verify current Coolify live SHA and remaining owner-only provider/cron settings; do not rerun migrations or rotate Stripe keys
+
 # Work log
 
 Newest first, one line per piece of work. Rule: `AGENTS.md` › Work log rule.
