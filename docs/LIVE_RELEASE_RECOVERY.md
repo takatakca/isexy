@@ -1,5 +1,19 @@
 # ISEXY.CA — Procédure de reprise LIVE non destructive
 
+## 6 décembre 2026 — actualisation vérifiée après le commit 9a23478c
+
+- HEAD GitHub observé : `9a23478c330a57810595be62edb540bb3d305cbb`.
+- Run CI `47615527673` : Verify, migrations sur stand-in, règles de sécurité et déploiement backend V1 = SUCCESS. Publication du site (job facultatif) = SUCCESS.
+- Smoke test du domaine : `/`, `/auth`, `/discover`, `/knowledge-base` et `/faq` = HTTP 200. `/release.json` a d'abord servi `471008c3`, puis le SHA exact `9a23478c` à la tentative 8. Le contrôle du SHA public est donc RÉUSSI pour ce commit.
+- Le seul échec du smoke test est la Data API : HTTP 406, code PostgREST `PGRST106`.
+- Diagnostic SQL strictement en lecture seule : `authenticator` a `pgrst.db_schemas=public,graphql_public,rentauto,foodhub`; le schéma `isexy` est absent. `isexy` existe; USAGE de schéma anon/authenticated et SELECT sur `isexy.ticket_categories` sont présents. 74 tables, 73 avec RLS, 153 policies; `schema_migrations` n'accorde pas SELECT à anon/authenticated. Aucun grant ni setting n'a été modifié.
+- Cause établie : le schéma `isexy` n'est pas dans la liste des schémas exposés au PostgREST. Ce n'est pas une migration manquante. Voir issue propriétaire [#10](https://github.com/takatakca/isexy/issues/10).
+- Supabase V1 `pcjfahhlozsseqqevimi` : projet ACTIVE_HEALTHY; 16 migrations dans `isexy.schema_migrations`; 25/25 fonctions `isexy-*` ACTIVE. Aucune migration rejouée.
+- Concurrent direct analysé : DistantFrenz (18+ social community, friendship) — son avantage différenciant vérifié est le prompt quotidien « Real Talk », en plus des profils, stories, suivis/commentaires et conversations payantes. ISEXY dispose déjà de profils, Discover, chat/appels, Phone Line, News/Community Stories et modération; aucun prompt quotidien équivalent n'a été trouvé par recherche de code. Adaptation recommandée : question quotidienne bilingue FR-CA/EN, réponses et commentaires modérés, sans dating, contenu explicite, géolocalisation publique ni monétisation de créateurs. Issue [#11](https://github.com/takatakca/isexy/issues/11).
+- Aucune modification Supabase, aucun secret consulté, aucun paiement, remboursement, email, SMS, appel, changement DNS ou test utilisateur réel effectué.
+- Actions propriétaire restantes : ajouter `isexy` dans Supabase Dashboard → API Settings → Exposed schemas, en préservant les schémas existants et en vérifiant les grants/RLS; puis relancer la CI. Accès Coolify actuel, arbitrage V1 vs PostgreSQL auto-hébergé, secrets fournisseurs/Cron et recettes commerciales restent non certifiés.
+
+
 Date de diagnostic : 2026-12-06 (America/Toronto). **Ce document n'autorise aucun achat, remboursement, envoi externe, bascule DNS, création de base ni déploiement de secrets.**
 
 ## Source de vérité
