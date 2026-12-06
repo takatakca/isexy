@@ -1,31 +1,44 @@
 # ISEXY — File des tâches
 
-Dernière mise à jour : 2026-10-16. Reprendre la première ligne exécutable,
-sans refaire les migrations déjà appliquées.
+Mise à jour : 2026-12-05 — Taktak.
+Source de reprise : audit GitHub + TAKATAK V1, voir `docs/PROJECT_STATUS.md`.
+Aucune tâche de cette liste ne justifie de rejouer les migrations 0001–0016.
 
-| Priorité | Tâche | État / critère d'acceptation |
+## État déjà vérifié — ne pas refaire
+
+- `main` consolidé : `1509e220`; PR #2, #5, #6, #9 fusionnées; 0 PR ouverte; 0 issue ouverte.
+- CI `42370467080` SUCCESS : vérification, migrations sur V1 stand-in, règles de sécurité et smoke test du site live verts.
+- Production TAKATAK V1 : projet sain; schéma `isexy`, 74 tables; migrations 0001–0016 enregistrées; 25/25 fonctions `isexy-*` ACTIVE.
+- Les migrations 0013–0016 ont été appliquées le 2026-11-07. Ne pas les rejouer.
+- Le job de publication V1 du run CI a SKIPPED ses étapes. La production a été vérifiée séparément en lecture seule; ne pas confondre les deux preuves.
+- Les deux fonctions dangereuses `isexy-seed-profiles` et `isexy-subscription-resets` restent en quarantaine/non publiées. Ne pas les activer sans revue explicite.
+
+## Priorités restantes
+
+| Priorité | Tâche | Critère d'acceptation / garde-fou |
 | --- | --- | --- |
-| P0 | Réconcilier les SHA | CI 38951304397 SUCCESS et Render `445fc829` LIVE; contrôler le prochain commit de relève et /release.json |
-| P0 | Examiner Coolify puis `isexy.ca` | Fait le 2026-10-22 : `main` a188694 sur Coolify, DNS A `31.220.96.134`, TLS Let’s Encrypt, `/` `/auth` `/discover` 200, canonique `https://isexy.ca/`, auto-deploy GitHub App. Courrier reste sur `mail.isexy.ca` → `209.42.24.127` |
-| P0 | Rétablir GitHub → Supabase | Secrets `ISEXY_DB_URL` et `SUPABASE_ACCESS_TOKEN` disponibles dans l'environnement du job; aucune étape prod sautée, résultat observable |
-| P0 | Vérifier Data API et Takatak Auth | Contrôle Data API REST schéma isexy passé dans CI 38882814481; Auth Google/email/SMS et RLS réelles restent à valider |
-| P0 | Audit paiement et fournisseurs | Migrations 0011 (crédits/minutes) et 0012 (boosts/Super Likes) APPLIQUÉES; webhook v6 ACTIVE. Restent dons/cadeaux/recharges, paiement Stripe sandbox signé, reprise d'événements en échec et remboursement réel |
-| P0 | Recette 18+ / modération / confidentialité | 0006 âge et 0009/0010 tickets protégés; confirmer inscription réelle, modération, blocage et politique de confidentialité |
-| P0 | Cron des allocations | Handler v3 JWT+POST, GitHub workflow quotidien existe; ISEXY_CRON_SECRET et premier HTTP 200 planifié non confirmés. Ne pas faire de reset manuel de production |
-| P1 | Publication de `isexy-subscription-resets` | Quarantaine maintenue, ne pas publier ni utiliser tant que son comportement global n'est pas corrigé |
-| P1 | `isexy-seed-profiles` | Ne pas déployer en production par défaut : profils d'essai ne doivent pas apparaître comme réels |
-| P1 | Validation Apple/Google d'achats mobiles | Fonction IAP en HTTP 501 par défaut; implémenter validation côté fournisseur avant activation commerciale |
-| P1 | Réduire les avis de performance | 71 contraintes FK restantes sans index couvrant; sélectionner par charge métier, éviter index inutiles |
-| P1 | Recette de bout en bout | Ticket restauration relié à TAKATAK Auth + CI SQL vérifiée; encore tester profil, découverte, match, chat/realtime, traduction, appels, PhoneLine, notifications et abonnement |
-| P1 | Documenter les secrets et dépendances | Inventaire des noms sans valeurs, responsable de rotation, repli/rollback |
-| P2 | UX/a11y, performance mobile et nettoyage de lint | Tests automatisés additionnels; pas de régression de marque |
-| P2 | Contenu Cuba en attente | Aucune suppression sans décision explicite; voir `REPOSITIONING.md` |
-| P1 | Promotions et prix | Bannière 50 % désactivée, CTA sous verrou de paiement; ne réactiver une promotion qu'après validation de la remise Stripe et concordance des tarifs |
-
+| P0 | Réconcilier l'architecture cible | Le dépôt et la production observés utilisent TAKATAK V1/Supabase PostgreSQL; la consigne propriétaire actuelle demande PostgreSQL auto-hébergé sur Coolify. Établir la cible et le rôle de TAKATAK V1/Auth avant toute nouvelle base, migration, bascule ou duplication de données. MongoDB interdit. |
+| P0 | Vérifier le site Coolify en direct | Dans le panneau Coolify, confirmer service, branche, dernier déploiement, SHA servi, domaine `isexy.ca`, DNS, TLS et routes `/`, `/auth`, `/discover`; consigner les preuves. Le smoke test GitHub du run 42370467080 est vert, mais une sonde HTTP fraîche du 2026-12-05 n'a pas pu être obtenue dans cette session. |
+| P0 | Vérifier la configuration des fournisseurs LIVE | Contrôler uniquement la présence et le rattachement des secrets/variables Stripe LIVE, prix ISEXY, SMTP/Resend, Twilio, Anthropic, VAPID, TURN et `ISEXY_CRON_SECRET`; ne jamais afficher ni copier les valeurs, ni supprimer/expirer/renouveler une clé Stripe existante. |
+| P0 | Confirmer le Cron des allocations | `isexy-reset-allowances` ACTIVE v5 avec JWT requis. Vérifier le scheduler, son authentification et un succès HTTP 200 non destructif; ne jamais lancer de reset manuel sur les membres réels pour tester. |
+| P0 | Recette réelle Auth et 18+ | Valider les parcours Google/email/SMS, RLS, âge minimum et modération sur des comptes de recette autorisés, sans créer de faux profils ni envoyer de communication sans accord par item. |
+| P0 | Recette commerciale LIVE | Examiner checkout, webhook signé, abonnements, remboursements, crédits, minutes et boosts. Aucun achat, débit, remboursement ou événement fournisseur réel sans oui explicite de Matt pour le scénario concerné. Pas de sandbox selon la consigne actuelle LIVE seulement. |
+| P1 | Cadeaux, dons, recharges et colis Cuba | Vérifier l'idempotence et distinguer paiement encaissé, traitement fournisseur et livraison confirmée; conserver `pending` tant que la livraison n'est pas prouvée; prévoir reprise des événements et remboursements. Ne supprimer aucune donnée ni parcours Cuba. |
+| P1 | Achats Apple/Google | `isexy-verify-iap-receipt` reste un garde-fou HTTP 501 tant que la validation côté fournisseur n'est pas réellement implémentée et vérifiée. Ne pas activer de droits à partir d'un reçu non vérifié. |
+| P1 | Appels et Phone Line | Vérifier TURN/STUN, appels audio/vidéo, appels Phone Line et IVR Twilio sur appareils de recette autorisés; aucune communication vers un vrai utilisateur sans accord. |
+| P1 | Courriel et notifications | Confirmer SMTP seulement, domaine expéditeur vérifié, réponses fournisseur et consentements; aucun envoi de test externe sans le oui de Matt par item. |
+| P1 | Automatisation de publication GitHub → backend | Le job de déploiement V1 a été SKIPPED dans le run 42370467080. Après décision d'architecture, décider si l'automatisation doit être rétablie; ne pas ajouter de secrets ni changer la cible avant accord et vérification du backend choisi. |
+| P2 | Qualité produit | Continuer UX/a11y, performance mobile, i18n FR-CA/EN, lint et couverture e2e sans changer le positionnement. |
+| P2 | Positionnement et Cuba | Garder ISEXY comme réseau social canadien 18+ axé sur l'amitié et la conversation. Aucun changement vers le dating ni nouveau code Cuba Connection sans décision explicite du propriétaire. |
 
 ## Règles de traitement
 
-Pour toute modification : lire `AGENTS.md` et `WORKLOG.md`, contrôler
-`main`, faire le changement minimal, vérifier CI et déploiement réel,
-puis mettre à jour la relève. Ne pas déclarer « 100 % » tant qu'un P0
-n'est pas démontré.
+- Lire `AGENTS.md` et les 40 premières lignes de `WORKLOG.md` avant chaque reprise.
+- Vérifier `main`, les PR et les issues avant tout travail; ne jamais refaire un travail déjà livré et vérifié.
+- Travailler par changement minimal, vérifier CI et preuve de production, puis actualiser `WORKLOG.md`, `docs/PROJECT_STATUS.md` et cette file.
+- PostgreSQL uniquement; MongoDB interdit. Aucun achat ni abonnement. LIVE seulement; pas de mode test.
+- Courriels par SMTP seulement. Aucun envoi externe sans le oui explicite de Matt pour chaque item.
+- Ne jamais supprimer, expirer ou renouveler une clé Stripe existante.
+- Ne jamais exposer une valeur de secret. Ne jamais annoncer « 100 % » sans preuve de production pour chaque P0.
+
+— Taktak
