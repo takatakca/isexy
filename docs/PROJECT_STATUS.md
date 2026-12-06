@@ -1,3 +1,36 @@
+## Reprise vérifiée — 5 décembre 2026
+
+Audit en lecture seule effectué par Taktak à partir de GitHub et de TAKATAK V1.
+
+- Dépôt : `takatakca/isexy`, branche `main`; HEAD observé avant cette note : `1509e220bbf93ba37200a9a074590c625dcbdf85`.
+- PR #2, #5, #6 et #9 : fusionnées le 7 novembre 2026. PR ouvertes : 0. Issues ouvertes : 0.
+- CI du commit `1509e220`, run `42370467080` : SUCCESS. Les jobs Verify, migrations sur V1 stand-in, V1 safety rules et Smoke test live site sont verts. Le smoke test a validé les routes, le SHA publié, l'exposition Data API V1 et l'accessibilité des Edge Functions.
+- Important : dans ce même run, le job « Deploy ISEXY to TAKATAK V1 » a SKIPPED les étapes de dry-run/apply migrations et de déploiement des fonctions. Ne pas attribuer la publication V1 à ce job CI.
+- Contrôle indépendant en lecture seule du projet TAKATAK V1 `pcjfahhlozsseqqevimi` : projet `ACTIVE_HEALTHY`; schéma `isexy` présent, 74 tables; `isexy.schema_migrations` contient les versions 0001 à 0016. Les migrations 0013–0016 sont enregistrées depuis le 7 novembre 2026. **Ne pas les rejouer.**
+- Edge Functions : 25 fonctions dont le nom commence par `isexy-`; 25/25 sont `ACTIVE`. Les protections JWT sont conservées sur `isexy-reset-allowances`, `isexy-get-voice-greeting-url` et `isexy-verify-iap-receipt`.
+- Aucun paiement, remboursement, courriel, SMS, appel ou reset de quota réel n'a été déclenché dans cet audit. Aucun secret ni aucune clé Stripe n'a été lu, changé, supprimé, expiré ou renouvelé.
+- Vérification HTTP directe de `https://isexy.ca` et `/release.json` impossible depuis cette session (résolution DNS indisponible dans l'environnement d'exécution). Le dernier élément probant reste le smoke test GitHub réussi du run `42370467080`; cela ne constitue pas une sonde HTTP fraîche du 5 décembre.
+
+### Blocages et décisions encore nécessaires
+
+1. **Architecture à réconcilier avant toute migration supplémentaire :** les sources et la production actuellement observées utilisent le projet Supabase TAKATAK V1 (PostgreSQL géré), tandis que la consigne propriétaire de reprise demande PostgreSQL auto-hébergé sur Coolify. Ne pas créer une seconde base, déplacer les données ou changer la cible sans établir explicitement si Coolify héberge le backend PostgreSQL voulu et comment il doit s'intégrer à TAKATAK V1/Auth.
+2. Vérifier dans Coolify le déploiement réel de `isexy.ca`, son SHA servi, DNS/TLS et les routes; l'accès direct n'a pas été disponible pendant cet audit.
+3. Vérifier les secrets de fonctions et paramètres fournisseurs uniquement par présence/configuration, sans jamais afficher les valeurs : Stripe live et prix ISEXY, Resend/SMTP et domaine expéditeur, Twilio, Anthropic, VAPID, TURN, `ISEXY_CRON_SECRET` et planificateur.
+4. Effectuer les essais de bout en bout en production seulement après confirmation explicite par Matt pour chaque opération externe et chaque scénario susceptible de facturer, envoyer un message ou contacter un utilisateur. Aucun test sandbox n'est lancé conformément à la consigne actuelle « LIVE seulement ».
+5. Revoir les parcours de dons/cadeaux/recharges et les statuts de livraison fournisseur; ne pas considérer un paiement comme une livraison accomplie sans preuve fournisseur et ne pas répéter le code de paiement déjà intégré.
+
+### Règles de reprise
+
+- Migrations 0001–0016 déjà enregistrées : aucune réexécution ni réécriture.
+- Ne jamais toucher aux clés Stripe existantes (pas de suppression, expiration ou renouvellement).
+- Pas de MongoDB; aucune nouvelle base ni bascule d'architecture tant que le point 1 n'est pas résolu.
+- Courriels SMTP uniquement; aucun envoi externe sans oui explicite de Matt pour l'item concerné.
+- Positionnement produit existant : réseau social canadien 18+ pour amitié et conversation; pas de changement vers le dating ni nouveau code Cuba Connection sans décision explicite du propriétaire.
+
+Signé : Taktak
+
+---
+
 # ISEXY — État réel du projet
 
 ## Dernier état vérifié — 16 octobre 2026 (plus récent que les notes historiques ci-dessous)
