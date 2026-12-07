@@ -1,9 +1,8 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "../_shared/supabase.ts";
-import { isexyEnv } from "../_shared/env.ts";
 import { mayConfirmTicket, mayEmailTicketAddress } from "../_shared/ticket-confirmation-auth.ts";
 
-const RESEND_API_KEY = isexyEnv("RESEND_API_KEY");
+import nodemailer from "npm:nodemailer@7.0.11";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
@@ -247,32 +246,36 @@ const handler = async (req: Request): Promise<Response> => {
       emailHtml = defaultTemplate.html;
     }
 
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${RESEND_API_KEY}`,
-      },
-      body: JSON.stringify({
-        // Resend's onboarding@resend.dev sender only delivers to the Resend account owner.
-        from: isexyEnv("RESEND_FROM") ?? "ISEXY <notifications@isexy.ca>",
-        to: [email],
-        subject: emailSubject,
-        html: emailHtml,
-      }),
-    });
-
-    if (!res.ok) {
-      const errorText = await res.text();
-      console.error("Resend API error:", errorText);
-      throw new Error(`Failed to send email: ${errorText}`);
+    // Use only ISEXY-scoped SMTP credentials; never fall back to another app.
+    const host = Deno.env.get("ISEXY_SMTP_HOST");
+    const port = Number(Deno.env.get("ISEXY_SMTP_PORT") ?? "587");
+    const user = Deno.env.get("ISEXY_SMTP_USER");
+    const pass = Deno.env.get("ISEXY_SMTP_PASSWORD");
+    const from = Deno.env.get("ISEXY_SMTP_FROM") ?? "ISEXY <notifications@isexy.ca>";
+    if (!host || !user || !pass || ![465, 587].includes(port)) {
+      throw new Error("SMTP configuration unavailable");
     }
-
-    const data = await res.json();
+    const transport = nodemailer.createTransport({
+      host, port, secure: port === 465, requireTLS: port === 587,
+      auth: { user, pass },
+      tls: { rejectUnauthorized: true, minVersion: "TLSv1.2" },
+      connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000,
+    });
+    try {
+      const receipt = await transport.sendMail({ from, to: email, subject: emailSubject, html: emailHtml });
+      if (!receipt.accepted?.length || receipt.rejected?.length) {
+        throw new Error("SMTP recipient not accepted");
+      }
+    } catch {
+      // Provider errors can contain addresses or credentials; never expose them.
+      throw new Error("SMTP delivery failed");
+    } finally {
+      transport.close();
+    }
     confirmed.add(ticketNumber);
     if (confirmed.size > 10_000) confirmed.clear();
 
-    return new Response(JSON.stringify({ success: true, data }), {
+    return new Response(JSON.stringify({ success: true }), {
       status: 200,
       headers: {
         "Content-Type": "application/json",
