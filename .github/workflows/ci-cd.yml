@@ -105,6 +105,9 @@ jobs:
       - name: Verification notification delivery tests
         run: deno test scripts/isexy/test/verification-delivery.test.ts
 
+      - name: Verification HTTP authorization tests
+        run: deno test scripts/isexy/test/verification-http.test.ts
+
       - name: Subscription entitlement safety tests
         run: deno test scripts/isexy/test/subscription-entitlement.test.ts
 
