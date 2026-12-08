@@ -1,0 +1,33 @@
+name: Signup and mobile isolated Chromium
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'e2e/**'
+      - '.github/workflows/signup-mobile-e2e.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: NODE_OPTIONS="--import=./e2e/no-network.mjs" npm run build
+      - name: Run offline Chromium
+        shell: bash
+        run: |
+          export PLAYWRIGHT_MODULE="$PWD/node_modules/playwright/index.mjs"
+          export CHROMIUM_PATH="$(node -e 'console.log(require("playwright").chromium.executablePath())')"
+          npx vite preview --port 4173 --strictPort --host 127.0.0.1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          for i in {1..30}; do curl -fsS http://127.0.0.1:4173 >/dev/null && break; sleep 1; done
+          node --import ./e2e/offline-browser.mjs e2e/signup-invitation-e2e.mjs
+          node --import ./e2e/offline-browser.mjs e2e/help-mobile-e2e.mjs
