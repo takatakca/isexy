@@ -1,13 +1,12 @@
 // Edge function to send email notifications when Cuban verification status changes
 import { createClient } from "../_shared/supabase.ts";
-import { isexyEnv } from "../_shared/env.ts";
+import { sendIsexySmtp } from "../_shared/isexy-smtp.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const RESEND_API_KEY = isexyEnv("RESEND_API_KEY");
 
 
 function escapeHtml(value: unknown): string {
@@ -177,48 +176,19 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Send email via Resend or fallback to logging
-    if (RESEND_API_KEY) {
-      const emailResponse = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${RESEND_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: "ISEXY <notifications@isexy.ca>",
-          to: [userEmail],
-          subject,
-          html: htmlContent,
-        }),
-      });
-
-      if (!emailResponse.ok) {
-        const errorData = await emailResponse.json();
-        console.error("Resend error:", errorData);
-        // Don't fail - log the email instead
-        console.log("Email would be sent to:", userEmail);
-        console.log("Subject:", subject);
-      }
-    } else {
-      // Log email for development
-      console.log("=== EMAIL NOTIFICATION ===");
-      console.log("To:", userEmail);
-      console.log("Subject:", subject);
-      console.log("========================");
-    }
+    await sendIsexySmtp(userEmail, subject, htmlContent);
 
     return new Response(
       JSON.stringify({ 
         success: true, 
-        message: `Verification ${status} notification sent to ${userEmail}` 
+        message: `Verification ${status} notification accepted by SMTP` 
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error: any) {
-    console.error("Error:", error);
+    console.error("Error sending verification notification");
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: "Could not send verification notification" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }
