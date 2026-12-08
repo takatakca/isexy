@@ -25,13 +25,32 @@ jobs:
             for (const [name,v] of Object.entries(a.vulnerabilities)) console.log(JSON.stringify({name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable,via:v.via}));
           }
           JS
-      - name: Preview compatible production remediation (no repository writes)
+      - name: Generate compatible lockfile candidate in isolated runner
         shell: bash
         run: |
-          npm audit fix --omit=dev --dry-run --json > audit-remediation.json || true
+          npm audit fix --package-lock-only --ignore-scripts --omit=dev > remediation.log 2>&1 || true
+          cat remediation.log
+          git diff --exit-code -- package.json
+          npm audit --omit=dev --json > candidate-production.json || true
+          npm audit --json > candidate-all.json || true
           node --input-type=module <<'JS'
           import fs from 'node:fs';
-          const report=JSON.parse(fs.readFileSync('audit-remediation.json','utf8'));
-          if(report.error) throw new Error(JSON.stringify(report.error));
-          console.log(JSON.stringify(report));
+          for(const file of ['candidate-production.json','candidate-all.json']){
+            const a=JSON.parse(fs.readFileSync(file,'utf8'));
+            if(!a.metadata?.vulnerabilities) throw new Error('Audit unavailable: '+file);
+            console.log(file,JSON.stringify(a.metadata.vulnerabilities));
+          }
           JS
+          git diff --stat -- package-lock.json
+          npm ci --ignore-scripts
+          npm run typecheck
+          NODE_OPTIONS="--import=./e2e/no-network.mjs" npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compatible-lockfile-candidate
+          path: |
+            package-lock.json
+            candidate-production.json
+            candidate-all.json
+            remediation.log
+          retention-days: 7
