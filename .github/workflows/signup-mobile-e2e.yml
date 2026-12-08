@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -17,14 +17,14 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
-      - run: npm install --no-save --package-lock=false playwright@1.56.1
-      - run: npx playwright install --with-deps chromium
+      - run: npm install --prefix "$RUNNER_TEMP/isexy-browser" --no-save playwright@1.56.1
+      - run: "$RUNNER_TEMP/isexy-browser/node_modules/.bin/playwright" install --with-deps chromium
       - run: NODE_OPTIONS="--import=./e2e/no-network.mjs" npm run build
       - name: Run offline Chromium
         shell: bash
         run: |
-          export PLAYWRIGHT_MODULE="$PWD/node_modules/playwright/index.mjs"
-          export CHROMIUM_PATH="$(node -e 'console.log(require("playwright").chromium.executablePath())')"
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/isexy-browser/node_modules/playwright/index.mjs"
+          export CHROMIUM_PATH="$(node -e 'console.log(require(process.env.RUNNER_TEMP+"/isexy-browser/node_modules/playwright").chromium.executablePath())')"
           npx vite preview --port 4173 --strictPort --host 127.0.0.1 &
           pid=$!
           trap 'kill "$pid" || true' EXIT
