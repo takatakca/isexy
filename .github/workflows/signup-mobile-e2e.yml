@@ -18,7 +18,8 @@ jobs:
           node-version: '22'
       - run: npm ci
       - run: npm install --prefix "$RUNNER_TEMP/isexy-browser" --no-save playwright@1.56.1
-      - run: "$RUNNER_TEMP/isexy-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - run: |
+          "$RUNNER_TEMP/isexy-browser/node_modules/.bin/playwright" install --with-deps chromium
       - run: NODE_OPTIONS="--import=./e2e/no-network.mjs" npm run build
       - name: Run offline Chromium
         shell: bash
