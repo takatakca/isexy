@@ -1,6 +1,5 @@
 // Edge function to send email notifications when Cuban verification status changes
 import { createClient } from "../_shared/supabase.ts";
-import { sendIsexySmtp } from "../_shared/isexy-smtp.ts";
 import { deliverClaimedNotification } from "../_shared/verification-delivery.ts";
 
 const corsHeaders = {
@@ -181,7 +180,10 @@ export async function handleVerificationNotification(req: Request, authorize: (r
       const { error } = await supabase.from("verification_notification_claims")
         .insert({ verification_id: verificationId, decision_status: status });
       return error;
-    }, () => sendIsexySmtp(userEmail, subject, htmlContent));
+    }, async () => {
+      const { sendIsexySmtp } = await import("../_shared/isexy-smtp.ts");
+      await sendIsexySmtp(userEmail, subject, htmlContent);
+    });
     if (outcome === "already_claimed") {
       return new Response(JSON.stringify({ success: false, skipped: "already_claimed" }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
