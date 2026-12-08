@@ -21,15 +21,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gh run download 48118387213 --name major-dependency-candidate --dir "$RUNNER_TEMP/validated-lock"
+          gh run download 48125773378 --name compatible-lockfile-candidate --dir "$RUNNER_TEMP/validated-lock"
           cp "$RUNNER_TEMP/validated-lock/package-lock.json" package-lock.json
           node -e 'const a=require(process.env.RUNNER_TEMP+"/validated-lock/candidate-production.json"); if(a.metadata.vulnerabilities.total!==0 || a.metadata.vulnerabilities.critical!==0) process.exit(1)'
           git diff --stat -- package-lock.json
-          cp "$RUNNER_TEMP/validated-lock/package.json" package.json
+          git diff --exit-code -- package.json
           node -e 'const p=require("./package.json"); if(p.dependencies["react-router-dom"]!=="7.18.7" || p.dependencies.zod!=="4.6.7") process.exit(1)'
           git config user.name "TAKATAK CI"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json
+          git add package-lock.json
           git diff --cached --quiet && exit 0
-          git commit -m "fix: import Chromium-validated Router and Zod manifests"
+          git commit -m "fix: import compatible development dependency lockfile"
           git push origin HEAD:refs/heads/fix/isexy-smtp-remaining-20261208
