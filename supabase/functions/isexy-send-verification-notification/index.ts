@@ -27,13 +27,13 @@ async function isStaff(req: Request): Promise<boolean> {
   return (roles?.length ?? 0) > 0;
 }
 
-Deno.serve(async (req) => {
+export async function handleVerificationNotification(req: Request, authorize: (req: Request) => Promise<boolean> = isStaff): Promise<Response> {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    if (!(await isStaff(req))) {
+    if (!(await authorize(req))) {
       return new Response(JSON.stringify({ error: "Staff only" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
     const body = await req.json();
@@ -200,4 +200,6 @@ Deno.serve(async (req) => {
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }
-});
+}
+
+if (import.meta.main) Deno.serve(handleVerificationNotification);
