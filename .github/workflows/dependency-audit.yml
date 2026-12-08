@@ -25,3 +25,13 @@ jobs:
             for (const [name,v] of Object.entries(a.vulnerabilities)) console.log(JSON.stringify({name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable,via:v.via}));
           }
           JS
+      - name: Preview compatible production remediation (no repository writes)
+        shell: bash
+        run: |
+          npm audit fix --omit=dev --dry-run --json > audit-remediation.json || true
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const report=JSON.parse(fs.readFileSync('audit-remediation.json','utf8'));
+          if(report.error) throw new Error(JSON.stringify(report.error));
+          console.log(JSON.stringify(report));
+          JS
