@@ -1,8 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "../_shared/supabase.ts";
-import { isexyEnv } from "../_shared/env.ts";
+import { sendIsexySmtp } from "../_shared/isexy-smtp.ts";
 
-const RESEND_API_KEY = isexyEnv("RESEND_API_KEY");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
@@ -147,13 +146,6 @@ const handler = async (req: Request): Promise<Response> => {
   }
 
   try {
-    if (!RESEND_API_KEY) {
-      console.error("RESEND_API_KEY is not configured");
-      return new Response(
-        JSON.stringify({ error: "Email service not configured" }),
-        { status: 500, headers: { "Content-Type": "application/json", ...corsHeaders } }
-      );
-    }
 
     if (!(await isStaff(req))) {
       return new Response(JSON.stringify({ error: "Staff only" }), { status: 403, headers: { "Content-Type": "application/json", ...corsHeaders } });
@@ -216,40 +208,15 @@ const handler = async (req: Request): Promise<Response> => {
       emailHtml = defaultTemplate.html;
     }
 
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${RESEND_API_KEY}`,
-      },
-      body: JSON.stringify({
-        // Resend's onboarding@resend.dev sender only delivers to the Resend account owner.
-        from: isexyEnv("RESEND_FROM") ?? "ISEXY <notifications@isexy.ca>",
-        to: [email],
-        subject: emailSubject,
-        html: emailHtml,
-      }),
-    });
-
-    const data = await res.json();
-
-    if (!res.ok) {
-      console.error("Resend API error:", data);
-      return new Response(JSON.stringify({ error: data }), {
-        status: 500,
-        headers: { "Content-Type": "application/json", ...corsHeaders },
-      });
-    }
-
-    console.log("Status update email sent successfully:", data);
-    return new Response(JSON.stringify({ success: true, data }), {
+    await sendIsexySmtp(email, emailSubject, emailHtml);
+    return new Response(JSON.stringify({ success: true }), {
       status: 200,
       headers: { "Content-Type": "application/json", ...corsHeaders },
     });
   } catch (error: any) {
-    console.error("Error sending status update email:", error);
+    console.error("Error sending status update email");
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: "Could not send status update" }),
       { status: 500, headers: { "Content-Type": "application/json", ...corsHeaders } }
     );
   }
