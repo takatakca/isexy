@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { PrivacyFrench } from "@/components/PrivacyFrench";
 import { AuthLayout } from "@/components/AuthLayout";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
@@ -11,14 +11,10 @@ export default function Privacy() {
         <h1 className="text-3xl font-extrabold text-foreground mb-2">Privacy Policy</h1>
         <p className="text-muted-foreground mb-6">Effective Date: December 24, 2024 · Last updated: October 22, 2026 (Advertising)</p>
 
-        <section lang="fr" className="mb-4 rounded-lg border p-4 text-sm">
-          <h2 className="font-semibold">Confidentialité — renseignements essentiels</h2>
-          <p>ISEXY est un réseau social pour adultes de 18 ans et plus. Vous pouvez demander l'accès à vos renseignements personnels, leur rectification, le retrait de votre consentement ou leur suppression, sous réserve des obligations légales applicables.</p>
-          <p>Pour exercer vos droits ou poser une question : <a className="underline" href="mailto:privacy@isexy.ca">privacy@isexy.ca</a>. Vous pouvez également consulter les <Link className="underline" to="/cookie-policy">paramètres et la politique des témoins</Link>.</p>
-          <p>Le texte intégral en anglais figure ci-dessous. La version française intégrale reste à valider avant publication définitive.</p>
-        </section>
         <ScrollArea className="h-[calc(100vh-200px)]">
           <div className="prose prose-sm max-w-none text-foreground pr-4 prose-headings:text-foreground prose-strong:text-foreground">
+            <PrivacyFrench />
+            <Separator className="my-6" />
             
             {/* Introduction */}
             <section className="mb-8">
