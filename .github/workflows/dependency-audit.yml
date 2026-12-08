@@ -1,0 +1,27 @@
+name: Locked dependency audit
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Audit locked dependencies without upgrades
+        shell: bash
+        run: |
+          npm audit --omit=dev --json > audit-production.json || true
+          npm audit --json > audit-all.json || true
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          for (const file of ['audit-production.json','audit-all.json']) {
+            const a=JSON.parse(fs.readFileSync(file,'utf8'));
+            if (!a.metadata?.vulnerabilities || !a.vulnerabilities) throw new Error('Audit unavailable: '+file);
+            console.log(file, JSON.stringify(a.metadata.vulnerabilities));
+            for (const [name,v] of Object.entries(a.vulnerabilities)) console.log(JSON.stringify({name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable,via:v.via}));
+          }
+          JS
