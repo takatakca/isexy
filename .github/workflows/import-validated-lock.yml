@@ -1,23 +1,21 @@
 name: Import validated dependency lock
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/import-validated-lock.yml'
+  workflow_dispatch:
 permissions:
   contents: write
   actions: read
 jobs:
   import:
-    if: github.event.pull_request.number == 12 && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/isexy-smtp-remaining-20261208'
+    if: github.ref == 'refs/heads/fix/isexy-smtp-remaining-20261208'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.sha }}
       - name: Import exact validated artifact
         env:
           GH_TOKEN: ${{ github.token }}
-          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          EXPECTED_HEAD: ${{ github.sha }}
         shell: bash
         run: |
           set -euo pipefail
