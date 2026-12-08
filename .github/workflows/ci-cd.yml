@@ -179,6 +179,9 @@ jobs:
       - name: Verification notification claims security (0017)
         run: printf 'BEGIN;\n\\i scripts/isexy/test/verification-claims-smoke.sql\nROLLBACK;\n' | psql "$ISEXY_DB_URL" -X -q -v ON_ERROR_STOP=1
 
+      - name: Concurrent verification claims (isolated PostgreSQL)
+        run: bash scripts/isexy/test/verification-claims-concurrent.sh
+
   rules:
     name: V1 safety rules
     runs-on: ubuntu-latest
