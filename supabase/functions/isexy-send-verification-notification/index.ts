@@ -202,4 +202,4 @@ export async function handleVerificationNotification(req: Request, authorize: (r
   }
 }
 
-if (import.meta.main) Deno.serve(handleVerificationNotification);
+if (import.meta.main) Deno.serve((req) => handleVerificationNotification(req));
