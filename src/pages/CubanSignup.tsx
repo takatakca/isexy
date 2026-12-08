@@ -70,7 +70,7 @@ export default function CubanSignup() {
   const handleSendWhatsAppCode = async () => {
     const result = whatsappSchema.safeParse(whatsappNumber);
     if (!result.success) {
-      setWhatsappError(result.error.errors[0].message);
+      setWhatsappError(result.error.issues[0].message);
       return;
     }
     setWhatsappError("");
@@ -141,7 +141,7 @@ export default function CubanSignup() {
   const handleCarnetSubmit = () => {
     const result = carnetSchema.safeParse(carnetId);
     if (!result.success) {
-      setCarnetError(result.error.errors[0].message);
+      setCarnetError(result.error.issues[0].message);
       return;
     }
     if (!carnetFront || !carnetBack) {
