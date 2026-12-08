@@ -1,0 +1,33 @@
+name: Import validated dependency lock
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/import-validated-lock.yml'
+permissions:
+  contents: write
+  actions: read
+jobs:
+  import:
+    if: github.event.pull_request.number == 12 && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/isexy-smtp-remaining-20261208'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Import exact validated artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run download 48101795660 --name compatible-lockfile-candidate --dir "$RUNNER_TEMP/validated-lock"
+          cp "$RUNNER_TEMP/validated-lock/package-lock.json" package-lock.json
+          git diff --stat -- package-lock.json
+          git diff --exit-code -- package.json
+          git config user.name "TAKATAK CI"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git diff --cached --quiet && exit 0
+          git commit -m "fix: import validated compatible dependency lockfile"
+          git push origin HEAD:refs/heads/fix/isexy-smtp-remaining-20261208
