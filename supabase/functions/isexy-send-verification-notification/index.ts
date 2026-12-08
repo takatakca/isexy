@@ -36,20 +36,19 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: "Staff only" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
     const body = await req.json();
-    const { profileId, status } = body;
-    const rejectionReason = body.rejectionReason ? escapeHtml(body.rejectionReason) : body.rejectionReason;
-
-    if (!profileId || !status) {
-      return new Response(
-        JSON.stringify({ error: "Missing required fields: profileId, status" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+    const verificationId = body.verificationId;
+    if (typeof verificationId !== "string" || !/^[0-9a-f-]{36}$/i.test(verificationId)) {
+      return new Response(JSON.stringify({ error: "verificationId required" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
-
+    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const { data: decision, error: decisionError } = await supabase.from("cuban_verifications")
+      .select("profile_id, verification_status, rejection_reason").eq("id", verificationId).maybeSingle();
+    if (decisionError || !decision || !["approved", "rejected"].includes(decision.verification_status)) {
+      return new Response(JSON.stringify({ error: "Saved decision required" }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    const profileId = decision.profile_id;
+    const status = decision.verification_status;
+    const rejectionReason = escapeHtml(decision.rejection_reason);
     // Get profile and user details
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
@@ -176,6 +175,13 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Durable claim must exist before enabling this function in production.
+    const { error: claimError } = await supabase.from("verification_notification_claims")
+      .insert({ verification_id: verificationId, decision_status: status });
+    if (claimError?.code === "23505") {
+      return new Response(JSON.stringify({ success: false, skipped: "already_claimed" }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    if (claimError) throw new Error("Notification claim unavailable");
     await sendIsexySmtp(userEmail, subject, htmlContent);
 
     return new Response(
