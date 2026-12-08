@@ -25,10 +25,10 @@ jobs:
             for (const [name,v] of Object.entries(a.vulnerabilities)) console.log(JSON.stringify({name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable,via:v.via}));
           }
           JS
-      - name: Generate compatible lockfile candidate in isolated runner
+      - name: Generate compatible full dependency candidate in isolated runner
         shell: bash
         run: |
-          npm audit fix --package-lock-only --ignore-scripts --omit=dev > remediation.log 2>&1 || true
+          npm audit fix --package-lock-only --ignore-scripts > remediation.log 2>&1 || true
           cat remediation.log
           git diff --exit-code -- package.json
           npm audit --omit=dev --json > candidate-production.json || true
