@@ -1,0 +1,29 @@
+name: Development security candidate
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/dev-major-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm audit fix --package-lock-only --ignore-scripts || true
+      - run: npm install --ignore-scripts --save-dev --save-exact vite@8.4.2 @tailwindcss/typography@0.5.4
+      - run: npm run typecheck
+      - run: NODE_OPTIONS="--import=./e2e/no-network.mjs" npm run build
+      - run: npm audit --omit=dev --json > candidate-production.json || true
+      - run: npm audit --json > candidate-all.json || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: development-security-candidate
+          path: |
+            package.json
+            package-lock.json
+            candidate-production.json
+            candidate-all.json
