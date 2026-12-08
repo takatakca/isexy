@@ -105,11 +105,11 @@ export default function BlockContacts() {
     if (!phone && !email) return setFormError("Add a phone number or an email");
     if (phone) {
       const parsed = phoneSchema.safeParse(phone);
-      if (!parsed.success) return setFormError(parsed.error.errors[0].message);
+      if (!parsed.success) return setFormError(parsed.error.issues[0].message);
     }
     if (email) {
       const parsed = emailSchema.safeParse(email);
-      if (!parsed.success) return setFormError(parsed.error.errors[0].message);
+      if (!parsed.success) return setFormError(parsed.error.issues[0].message);
     }
     const duplicate = contacts.some((c) => (phone && c.phone === phone) || (email && c.email === email));
     if (duplicate) return setFormError("This contact is already on your list");
