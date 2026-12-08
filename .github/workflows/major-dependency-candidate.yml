@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - '.github/workflows/major-dependency-candidate.yml'
+      - 'src/**'
+      - 'package-lock.json'
 permissions:
   contents: read
 jobs:
@@ -17,6 +19,7 @@ jobs:
       - run: npm run typecheck
       - run: NODE_OPTIONS="--import=./e2e/no-network.mjs" npm run build
       - run: npm audit --omit=dev --json > candidate-production.json || true
+      - run: npm audit --json > candidate-all.json || true
       - uses: actions/upload-artifact@v4
         with:
           name: major-dependency-candidate
@@ -24,3 +27,4 @@ jobs:
             package.json
             package-lock.json
             candidate-production.json
+            candidate-all.json
