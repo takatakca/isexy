@@ -125,6 +125,15 @@ export default function AdminVerifications() {
     else window.open(data.signedUrl, "_blank", "noopener,noreferrer");
   };
 
+  const notifySavedDecision = async (verificationId: string) => {
+    try {
+      const { data, error } = await supabase.functions.invoke("isexy-send-verification-notification", { body: { verificationId } });
+      if (error || !data?.success) toast.warning("Decision saved; email not confirmed. Contact support before retrying.");
+    } catch {
+      toast.warning("Decision saved; email not confirmed. Contact support before retrying.");
+    }
+  };
+
   const handleApprove = async (verification: Verification) => {
     setProcessing(true);
     try {
@@ -147,6 +156,7 @@ export default function AdminVerifications() {
       if (verifyError) throw verifyError;
 
       toast.success("Verification approved!");
+      await notifySavedDecision(verification.id);
       await fetchVerifications();
       setSelectedVerification(null);
     } catch (error: any) {
@@ -174,6 +184,7 @@ export default function AdminVerifications() {
       if (error) throw error;
 
       toast.success("Verification rejected");
+      await notifySavedDecision(verification.id);
       await fetchVerifications();
       setSelectedVerification(null);
       setRejectionReason("");

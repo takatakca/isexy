@@ -45,7 +45,7 @@ export const getLanguageByCode = (code: string): Language | undefined => {
 };
 
 export const getDefaultLanguage = (): Language => {
-  // Canada: French when the browser asks for it, English otherwise.
+  // Match supported primary interface languages; English fallback.
   const browser = typeof navigator !== 'undefined' ? navigator.language?.toLowerCase() ?? '' : '';
-  return browser.startsWith('fr') ? languages[1] : languages[0];
+  return browser.startsWith('fr') ? languages[1] : browser.startsWith('es') ? languages[2] : languages[0];
 };
