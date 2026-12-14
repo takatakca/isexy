@@ -5,6 +5,7 @@ import { deliverClaimedNotification } from "../_shared/verification-delivery.ts"
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
 
@@ -31,13 +32,18 @@ export async function handleVerificationNotification(req: Request, authorize: (r
     return new Response(null, { headers: corsHeaders });
   }
 
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ error: "Method not allowed" }), { status: 405, headers: { ...corsHeaders, Allow: "POST, OPTIONS", "Content-Type": "application/json" } });
+  }
+
   try {
     if (!(await authorize(req))) {
       return new Response(JSON.stringify({ error: "Staff only" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    const body = await req.json();
-    const verificationId = body.verificationId;
-    if (typeof verificationId !== "string" || !/^[0-9a-f-]{36}$/i.test(verificationId)) {
+    let body: unknown;
+    try { body = await req.json(); } catch { body = null; }
+    const verificationId = body && typeof body === "object" && !Array.isArray(body) && "verificationId" in body ? body.verificationId : null;
+    if (typeof verificationId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(verificationId)) {
       return new Response(JSON.stringify({ error: "verificationId required" }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
