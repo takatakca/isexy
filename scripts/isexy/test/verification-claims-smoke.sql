@@ -13,14 +13,14 @@ BEGIN
     END LOOP;
   END LOOP;
 
-  IF NOT has_table_privilege('service_role', 'isexy.verification_notification_claims', 'SELECT')
-     OR NOT has_table_privilege('service_role', 'isexy.verification_notification_claims', 'INSERT') THEN
-    RAISE EXCEPTION 'service_role read/claim permissions missing';
+  IF NOT has_table_privilege('service_role', 'isexy.verification_notification_claims', 'INSERT') THEN
+    RAISE EXCEPTION 'service_role claim permission missing';
   END IF;
-  IF has_table_privilege('service_role', 'isexy.verification_notification_claims', 'UPDATE')
-     OR has_table_privilege('service_role', 'isexy.verification_notification_claims', 'DELETE') THEN
-    RAISE EXCEPTION 'service_role has unnecessary mutation permissions';
-  END IF;
+  FOREACH privilege_name IN ARRAY ARRAY['SELECT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'] LOOP
+    IF has_table_privilege('service_role', 'isexy.verification_notification_claims', privilege_name) THEN
+      RAISE EXCEPTION 'service_role unexpectedly has % on verification_notification_claims', privilege_name;
+    END IF;
+  END LOOP;
 
   IF NOT (SELECT relrowsecurity
           FROM pg_class
