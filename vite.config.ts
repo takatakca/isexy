@@ -73,13 +73,13 @@ export default defineConfig(({ mode }) => ({
     chunkSizeWarningLimit: 700,
     rollupOptions: {
       output: {
-        manualChunks: {
-          react: ["react", "react-dom", "react-router-dom"],
-          supabase: ["@supabase/supabase-js"],
-          query: ["@tanstack/react-query"],
-          motion: ["framer-motion"],
-          markdown: ["react-markdown"],
-          charts: ["recharts"],
+        manualChunks(id) {
+          const module = id.replaceAll("\\\\", "/");
+          if (!module.includes("/node_modules/")) return;
+          const groups = { react: ["react", "react-dom", "react-router-dom", "react-router"], supabase: ["@supabase/supabase-js"], query: ["@tanstack/react-query"], motion: ["framer-motion"], markdown: ["react-markdown"], charts: ["recharts"] };
+          for (const [name, packages] of Object.entries(groups)) {
+            if (packages.some(pkg => module.includes(`/node_modules/${pkg}/`))) return name;
+          }
         },
       },
     },

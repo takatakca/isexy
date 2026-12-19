@@ -610,3 +610,37 @@ des intégrations. Le suivi de travail est revendiqué dans `WORKLOG.md`.
 **Ne jamais** prétendre que ISEXY est entièrement en production tant que
 les services d'identité, de paiement, d'appel et le domaine principal n'ont
 pas été vérifiés de bout en bout.
+
+
+## Successor checkpoint — 2026-12-14 08:19 EST (Interac RLS diverted to ISEXY)
+
+### Project selection and scope
+- The requested Interac RLS work was not duplicated: takatakca/Facturations PR #318 was OPEN/DRAFT and updated at 13:11 UTC, with the corresponding Drive handoff updated at 13:12 UTC. RentAuto PR #48 and its handoff were also updated at 13:00 UTC. ISEXY was selected as an independent project; this is not an Interac RLS completion.
+- Continue the existing branch `fix/isexy-smtp-remaining-20261208` and PR #12; do not create a duplicate PR. PR #12 remains OPEN/DRAFT.
+
+### Code and test work completed
+- Commit `b40260c70a21a9bba903b4a9323e8f14606b020c` adds POST-only request handling (OPTIONS preflight), JSON content-type enforcement, a 4 KiB streamed request limit, 400/413/415/405 responses, strict canonical UUID validation and strict Bearer parsing for the verification-notification endpoint.
+- Verification notification copy no longer uses dating/matching CTA language.
+- Durable notification claim table migration 0017 revokes all privileges from PUBLIC, anon, authenticated and service_role, then grants INSERT only to service_role. Smoke assertions verify member privileges, service_role insert-only access, RLS, exact composite key, FK cascade and decision-status constraint.
+- Tests: 8 HTTP boundary tests; 4 delivery/idempotency tests; isolated PostgreSQL migration smoke and concurrent claim tests. The ambiguous SMTP timeout remains fail-closed and cannot auto-resend.
+
+### Exact-head CI
+- Commit `b40260c70a21a9bba903b4a9323e8f14606b020c`; six PR workflows SUCCESS: CI/CD run 49299020518, Typography 49299020559, Signup/mobile Chromium 49299020467, locked dependency audit 49299020489, major dependency compatibility 49299020553, development security 49299020545. Push CI/CD run 49299007863 SUCCESS.
+- CI/CD: V1 safety rules SUCCESS; ISEXY migrations on V1 stand-in SUCCESS; typecheck/build/functions SUCCESS. Deployment, website publish and live smoke jobs were SKIPPED because this was a PR run.
+- Verification notification HTTP tests 8/8; delivery tests 4/4; migration 0017 security smoke PASS; concurrent PostgreSQL claims PASS. Existing migration suite also reported 101 smoke assertions, 135 security assertions and 54 live-function compatibility assertions passed.
+- Chromium suite: 13 signup/mobile scenarios PASS at 320, 390 and 430 px. Typography fixture screenshots identical at 320, 390 and 1280 px. npm audit production/all: 0 vulnerabilities.
+
+### Direct production evidence — TAKATAK V1
+- Supabase project `pcjfahhlozsseqqevimi` is ACTIVE_HEALTHY.
+- Read-only SQL: 16 recorded ISEXY migrations; migration `0017_verification_notification_claims` absent; `isexy.verification_notification_claims` absent.
+- PostgREST `authenticator` setting is `pgrst.db_schemas=public,graphql_public,rentauto,foodhub`; `isexy` is not exposed.
+- RLS inventory: 74 ISEXY tables; 73 RLS-enabled. `isexy.schema_migrations` is the only RLS-disabled table and has no anon/authenticated SELECT/INSERT/UPDATE/DELETE privileges. The reviewed write policies use auth.uid() ownership checks or admin checks. `ticket_categories` grants table operations to anon/authenticated but RLS limits public SELECT to active rows and management to admins.
+- Supabase security advisor: no current security issues; health advisor: no current health issues. Performance advisor warnings returned against `isexy_partial_20261009`, not the live `isexy` schema.
+- Direct Edge Function reads: `isexy-send-notification-email` v3, `isexy-send-ticket-status-update` v3, `isexy-send-verification-notification` v3 and `isexy-send-ticket-confirmation` v4 are ACTIVE but still use Resend; none contains the new SMTP transport/durable-claim implementation. Branch source has SMTP code but is not deployed.
+- No secret values were read. No SMTP email was sent. No production migration, function deployment, schema exposure, merge or purchase was performed.
+
+### Public-site and remaining owner gates
+- Current web open attempts for `/`, `/auth`, `/discover`, `/faq`, `/knowledge-base` and `/release.json` were unavailable in this chat browser; Browser connector also requires an originating browser context. Do not claim current public-site LIVE proof.
+- Last available runner smoke evidence is historical (2026-12-11): public release marker `0bf6ed51` differed from expected/main and Render SHA `c66c1bfc`; Data API returned HTTP 406; deployment/publish/live-smoke jobs were skipped. Recheck with fresh runner/domain access after owner gates.
+- Remaining NO-GO: owner review/approval for PostgREST schema exposure and the existing RLS/grant surface; SMTP secret readiness (do not read secret values); deploy migration 0017 and four SMTP function versions only after those gates; then verify public release SHA, routes, Data API and function behavior directly.
+- No merge, deployment, email, external message, reset, purchase, logout or account change performed in this successor pass.

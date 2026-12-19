@@ -1,0 +1,60 @@
+name: Typography visual regression
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/typography-visual.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm install --prefix "$RUNNER_TEMP/browser" --no-save playwright@1.56.1
+      - run: |
+          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Capture baseline and exact candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p visual
+          cat > typography-fixture.html <<'HTML'
+          <!doctype html><html><head><meta charset="utf-8"></head><body><main class="prose"><h1>Confidentialité — Privacy — Privacidad</h1><p>Texte de référence <strong>important</strong> et <a href="#">lien</a>.</p><h2>Vos droits</h2><ul><li>Accès</li><li>Rectification</li></ul><blockquote>Consentement</blockquote><table><thead><tr><th>Type</th><th>État</th></tr></thead><tbody><tr><td>Compte</td><td>Actif</td></tr></tbody></table></main><script type="module" src="/src/index.css"></script></body></html>
+          HTML
+          cat > "$RUNNER_TEMP/capture.cjs" <<'JS'
+          const {chromium}=require(process.env.RUNNER_TEMP+'/browser/node_modules/playwright');
+          (async()=>{const b=await chromium.launch({headless:true});try{for(const width of [320,390,1280]){const p=await b.newPage({viewport:{width,height:900},deviceScaleFactor:1});await p.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:4173/')?r.continue():r.abort());await p.goto('http://127.0.0.1:4173/typography-fixture.html');await p.waitForFunction(()=>getComputedStyle(document.querySelector('h1')).fontSize!=='16px');await p.evaluate(()=>document.fonts.ready);await p.screenshot({path:'visual/'+process.argv[2]+'-'+width+'.png',animations:'disabled'});await p.close();}}finally{await b.close();}})().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          capture() {
+            npx vite --host 127.0.0.1 --port 4173 --strictPort > /tmp/typography-vite.log 2>&1 &
+            pid=$!
+            for i in {1..30}; do curl -fsS http://127.0.0.1:4173/typography-fixture.html >/dev/null && break; sleep 1; done
+            node "$RUNNER_TEMP/capture.cjs" "$1" || { kill "$pid" || true; return 1; }
+            kill "$pid" || true
+            wait "$pid" || true
+          }
+          capture baseline
+          gh run download 48137533203 --name development-security-candidate --dir "$RUNNER_TEMP/candidate"
+          cp "$RUNNER_TEMP/candidate/package.json" "$RUNNER_TEMP/candidate/package-lock.json" .
+          npm ci
+          capture candidate
+          python - <<'PY'
+          import hashlib
+          from pathlib import Path
+          for width in (320,390,1280):
+              a=Path(f'visual/baseline-{width}.png').read_bytes()
+              b=Path(f'visual/candidate-{width}.png').read_bytes()
+              print(width, 'IDENTICAL' if a==b else 'DIFFERENT', hashlib.sha256(a).hexdigest(), hashlib.sha256(b).hexdigest())
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: typography-comparison
+          path: visual/

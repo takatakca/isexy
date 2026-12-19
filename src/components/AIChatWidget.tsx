@@ -137,7 +137,7 @@ const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/isexy-ai-cha
 const STORAGE_KEY = "isexy_assistant_v2";
 const TEASER_KEY = "isexy_assistant_teaser_seen";
 // Pages with their own fixed composer / call UI / buy button bar where a floating button gets in the way.
-const HIDDEN_ON = [/^\/discover/, /^\/explore\/./, /^\/chat\//, /^\/group-chat\//, /^\/video-call\//, /^\/phone-line\/call\//, /^\/admin/, /^\/agent-dashboard/,
+const HIDDEN_ON = [/^\/(auth|signup|onboarding|cuban-signup|tourist-signup|contact-us|delete-account)\/?$/, /^\/discover/, /^\/explore\/./, /^\/chat\//, /^\/group-chat\//, /^\/video-call\//, /^\/phone-line\/call\//, /^\/admin/, /^\/agent-dashboard/,
   /^\/(premium|compare-plans|my-subscription|get-boosts|get-super-likes|buy-credits|buy-minutes)\/?$/];
 
 function storageGet<T>(key: string, fallback: T): T {

@@ -71,7 +71,7 @@ export function TakatakSignIn({ redirectPath = "/discover", intent = "login", de
     e?.preventDefault();
     if (busy || !termsOk()) return;
     const parsed = (method === "email" ? emailSchema : phoneSchema).safeParse(target);
-    if (!parsed.success) return setError(parsed.error.errors[0].message);
+    if (!parsed.success) return setError(parsed.error.issues[0].message);
     setBusy(true);
     setError(null);
     const { error: err } =
@@ -91,7 +91,7 @@ export function TakatakSignIn({ redirectPath = "/discover", intent = "login", de
     e.preventDefault();
     if (busy) return;
     const parsed = codeSchema.safeParse(code.trim());
-    if (!parsed.success) return setError(parsed.error.errors[0].message);
+    if (!parsed.success) return setError(parsed.error.issues[0].message);
     setBusy(true);
     setError(null);
     const { error: err } =

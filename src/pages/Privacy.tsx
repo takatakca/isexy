@@ -1,3 +1,4 @@
+import { PrivacyFrench } from "@/components/PrivacyFrench";
 import { AuthLayout } from "@/components/AuthLayout";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
@@ -12,6 +13,8 @@ export default function Privacy() {
 
         <ScrollArea className="h-[calc(100vh-200px)]">
           <div className="prose prose-sm max-w-none text-foreground pr-4 prose-headings:text-foreground prose-strong:text-foreground">
+            <PrivacyFrench />
+            <Separator className="my-6" />
             
             {/* Introduction */}
             <section className="mb-8">

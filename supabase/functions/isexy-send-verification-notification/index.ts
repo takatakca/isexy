@@ -1,13 +1,85 @@
 // Edge function to send email notifications when Cuban verification status changes
 import { createClient } from "../_shared/supabase.ts";
-import { isexyEnv } from "../_shared/env.ts";
+import { deliverClaimedNotification } from "../_shared/verification-delivery.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Max-Age": "86400",
 };
 
-const RESEND_API_KEY = isexyEnv("RESEND_API_KEY");
+const MAX_REQUEST_BYTES = 4096;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+type JsonBodyResult =
+  | { ok: true; value: Record<string, unknown> }
+  | { ok: false; status: 400 | 413 | 415; error: string };
+
+function jsonResponse(body: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, ...extraHeaders, "Content-Type": "application/json" },
+  });
+}
+
+async function readJsonBody(req: Request): Promise<JsonBodyResult> {
+  const contentType = req.headers.get("content-type") ?? "";
+  if (!/^application\/json(?:\s*;|$)/i.test(contentType)) {
+    return { ok: false, status: 415, error: "application/json required" };
+  }
+
+  const declaredLength = req.headers.get("content-length");
+  if (declaredLength !== null) {
+    if (!/^\d+$/.test(declaredLength)) {
+      return { ok: false, status: 400, error: "Invalid content length" };
+    }
+    if (Number(declaredLength) > MAX_REQUEST_BYTES) {
+      return { ok: false, status: 413, error: "Request body too large" };
+    }
+  }
+
+  if (!req.body) return { ok: false, status: 400, error: "Invalid JSON" };
+
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_REQUEST_BYTES) {
+        try { await reader.cancel(); } catch { /* request is already rejected */ }
+        return { ok: false, status: 413, error: "Request body too large" };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { ok: false, status: 400, error: "Invalid request body" };
+  } finally {
+    try { reader.releaseLock(); } catch { /* stream may already be closed */ }
+  }
+
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch {
+    return { ok: false, status: 400, error: "Invalid JSON" };
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, status: 400, error: "Invalid JSON" };
+  }
+  return { ok: true, value: parsed as Record<string, unknown> };
+}
+
 
 
 function escapeHtml(value: unknown): string {
@@ -16,9 +88,11 @@ function escapeHtml(value: unknown): string {
 
 /** Admins/moderators (or internal service-role calls) only. */
 async function isStaff(req: Request): Promise<boolean> {
-  const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+  const authorization = req.headers.get("Authorization") ?? "";
+  const bearer = /^Bearer\s+(\S+)$/i.exec(authorization);
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  if (!token) return false;
+  if (!bearer || !serviceKey) return false;
+  const token = bearer[1];
   if (token === serviceKey) return true;
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey, { auth: { persistSession: false } });
   const { data: auth } = await admin.auth.getUser(token);
@@ -27,30 +101,35 @@ async function isStaff(req: Request): Promise<boolean> {
   return (roles?.length ?? 0) > 0;
 }
 
-Deno.serve(async (req) => {
+export async function handleVerificationNotification(req: Request, authorize: (req: Request) => Promise<boolean> = isStaff): Promise<Response> {
   if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
+  if (req.method !== "POST") {
+    return jsonResponse({ error: "Method not allowed" }, 405, { Allow: "POST, OPTIONS" });
   }
 
   try {
-    if (!(await isStaff(req))) {
-      return new Response(JSON.stringify({ error: "Staff only" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    if (!(await authorize(req))) {
+      return jsonResponse({ error: "Staff only" }, 403);
     }
-    const body = await req.json();
-    const { profileId, status } = body;
-    const rejectionReason = body.rejectionReason ? escapeHtml(body.rejectionReason) : body.rejectionReason;
-
-    if (!profileId || !status) {
-      return new Response(
-        JSON.stringify({ error: "Missing required fields: profileId, status" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+    const parsedBody = await readJsonBody(req);
+    if (!parsedBody.ok) {
+      return jsonResponse({ error: parsedBody.error }, parsedBody.status);
     }
-
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
-
+    const verificationId = parsedBody.value.verificationId;
+    if (typeof verificationId !== "string" || !UUID_PATTERN.test(verificationId)) {
+      return jsonResponse({ error: "verificationId must be a valid UUID" }, 400);
+    }
+    const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const { data: decision, error: decisionError } = await supabase.from("cuban_verifications")
+      .select("profile_id, verification_status, rejection_reason").eq("id", verificationId).maybeSingle();
+    if (decisionError || !decision || !["approved", "rejected"].includes(decision.verification_status)) {
+      return new Response(JSON.stringify({ error: "Saved decision required" }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    const profileId = decision.profile_id;
+    const status = decision.verification_status;
+    const rejectionReason = escapeHtml(decision.rejection_reason);
     // Get profile and user details
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
@@ -110,11 +189,11 @@ Deno.serve(async (req) => {
                 <ul>
                   <li>✅ Verified badge on your profile</li>
                   <li>✅ Priority visibility in searches</li>
-                  <li>✅ Access to verified-only matches</li>
+                  <li>✅ Connect with other members through the ISEXY community</li>
                   <li>✅ Enhanced trust from other users</li>
                 </ul>
                 <p style="text-align: center;">
-                  <a href="https://isexy.ca/discover" class="button">Start Matching Now →</a>
+                  <a href="https://isexy.ca/discover" class="button">Explore the Community →</a>
                 </p>
                 <p style="margin-top: 30px; color: #666; font-size: 14px;">
                   ¡Bienvenido a la familia ISEXY!
@@ -177,49 +256,33 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Send email via Resend or fallback to logging
-    if (RESEND_API_KEY) {
-      const emailResponse = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${RESEND_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: "ISEXY <notifications@isexy.ca>",
-          to: [userEmail],
-          subject,
-          html: htmlContent,
-        }),
-      });
-
-      if (!emailResponse.ok) {
-        const errorData = await emailResponse.json();
-        console.error("Resend error:", errorData);
-        // Don't fail - log the email instead
-        console.log("Email would be sent to:", userEmail);
-        console.log("Subject:", subject);
-      }
-    } else {
-      // Log email for development
-      console.log("=== EMAIL NOTIFICATION ===");
-      console.log("To:", userEmail);
-      console.log("Subject:", subject);
-      console.log("========================");
+    // Durable claim must exist before enabling this function in production.
+    const outcome = await deliverClaimedNotification(async () => {
+      const { error } = await supabase.from("verification_notification_claims")
+        .insert({ verification_id: verificationId, decision_status: status });
+      return error;
+    }, async () => {
+      const { sendIsexySmtp } = await import("../_shared/isexy-smtp.ts");
+      await sendIsexySmtp(userEmail, subject, htmlContent);
+    });
+    if (outcome === "already_claimed") {
+      return new Response(JSON.stringify({ success: false, skipped: "already_claimed" }), { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     return new Response(
       JSON.stringify({ 
         success: true, 
-        message: `Verification ${status} notification sent to ${userEmail}` 
+        message: `Verification ${status} notification accepted by SMTP relay` 
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error: any) {
-    console.error("Error:", error);
+    console.error("Error sending verification notification");
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: "Could not send verification notification" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }
-});
+}
+
+if (import.meta.main) Deno.serve((req) => handleVerificationNotification(req));

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Logo } from "@/components/Logo";
 import { useNavigate, Link, Navigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
+import { SignupInvitation } from "@/components/SignupInvitation";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import {
   Heart, Shield, Globe, Star, ChevronRight, ChevronDown, ChevronUp,
@@ -93,6 +94,7 @@ export default function Welcome() {
 
   return (
     <div className="min-h-screen bg-background text-foreground overflow-hidden">
+      <SignupInvitation eligible={!loading && !user} />
       {/* Nav */}
       <nav className="absolute top-0 left-0 right-0 flex items-center justify-between px-6 py-4 z-30">
         <div className="flex items-center gap-2">

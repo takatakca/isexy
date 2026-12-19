@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "../_shared/supabase.ts";
 import { isexyEnv } from "../_shared/env.ts";
+import { sendIsexySmtp } from "../_shared/isexy-smtp.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -307,43 +308,14 @@ const handler = async (req: Request): Promise<Response> => {
         throw new Error("Invalid notification type");
     }
 
-    const RESEND_API_KEY = isexyEnv("RESEND_API_KEY");
-    
-    if (RESEND_API_KEY) {
-      const emailResponse = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${RESEND_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: isexyEnv("RESEND_FROM") ?? "ISEXY <notifications@isexy.ca>",
-          to: [email],
-          subject,
-          html: htmlContent,
-        }),
-      });
-
-      if (!emailResponse.ok) {
-        const errorData = await emailResponse.json();
-        console.error("Resend error:", errorData);
-      } else {
-        console.log("Notification email sent successfully");
-      }
-    } else {
-      console.log("=== NOTIFICATION EMAIL ===");
-      console.log("To:", email);
-      console.log("Type:", type);
-      console.log("Subject:", subject);
-      console.log("=========================");
-    }
+    await sendIsexySmtp(email, subject, htmlContent);
 
     return new Response(
       JSON.stringify({ success: true }),
       { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
     );
   } catch (error: any) {
-    console.error("Error sending notification email:", error);
+    console.error("Error sending notification email");
     return new Response(
       JSON.stringify({ error: "Could not send notification" }),
       { status: 500, headers: { "Content-Type": "application/json", ...corsHeaders } }
