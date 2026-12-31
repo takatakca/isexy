@@ -35,6 +35,8 @@ const cachedIds = new Set(history.slice(-6).filter((m) => m.sender_id === BEA).s
 
 const calls = { markRead: [], translate: [], push: [], email: [], inserts: [], olderPages: [], cacheReads: 0, badge: 0 };
 let failInsert = false;
+let verifiedOnly = false;
+let privacy = true; // the other member's "Send Read Receipts"; "missing" = RPC not deployed
 
 const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
@@ -101,6 +103,7 @@ await ctx.route("**/*.supabase.co/**", async (route) => {
   if (url.includes("/rest/v1/profile_photos") && m === "HEAD") return route.fulfill({ status: 200, headers: { "content-range": "0-0/3", "access-control-allow-origin": "*", "access-control-expose-headers": "content-range" } });
   if (url.includes("/rest/v1/profiles") && url.includes(`id=eq.${BEA}`)) return json([{ id: BEA, first_name: "Bea" }]);
   if (url.includes("/rest/v1/profile_photos") && url.includes(BEA)) return json([{ photo_url: "https://img.test/bea.png" }]);
+  if (url.includes("/rpc/get_match_privacy")) return privacy === "missing" ? json({ code: "PGRST202", message: "Could not find the function" }, 404) : json({ read_receipts: privacy });
   if (url.includes("/rpc/get_my_conversations")) return json(inbox);
   if (url.includes("/rpc/get_my_badge_counts")) { calls.badge++; return json([{ unread_messages: 3, new_likes: 4 }]); }
   if (url.includes("/rpc/mark_messages_read")) { calls.markRead.push(body()); return json(3); }
@@ -123,6 +126,7 @@ await ctx.route("**/*.supabase.co/**", async (route) => {
   if (url.includes("/rest/v1/messages") && m === "POST") {
     const b = body(); calls.inserts.push(b.content);
     await new Promise((r) => setTimeout(r, 700));
+    if (verifiedOnly) return json({ code: "42501", message: "photo_verified_only: this member only receives messages from Photo Verified members" }, 403);
     if (failInsert) return json({ message: "Failed to fetch", code: "500" }, 500);
     const row = { id: `srv-${calls.inserts.length}`, ...b, is_read: false, created_at: new Date().toISOString() };
     return json(row, 201);
@@ -256,6 +260,25 @@ await page.keyboard.press("Enter");
 await page.waitForTimeout(1200);
 check("no push while the other member is in the chat", calls.push.length === pushBefore);
 await page.screenshot({ path: `${out}/07-final.png` });
+
+// 7b. Bea only accepts Photo Verified members: no bubble left, clear reason
+verifiedOnly = true;
+await input.fill("Not verified yet");
+await page.keyboard.press("Enter");
+await page.getByText(/only receives messages from Photo Verified members/).waitFor({ timeout: 3000 }).catch(() => undefined);
+check("photo-verified-only chat explains the refusal", await page.getByText(/only receives messages from Photo Verified members/).isVisible());
+check("refused message leaves no bubble to retry", (await page.locator("main").getByText("Not verified yet").count()) === 0);
+verifiedOnly = false;
+
+// 7c. Send Read Receipts off for the other member: no "Read" ticks; old database: ticks stay
+privacy = false;
+await page.reload({ waitUntil: "networkidle" });
+await page.waitForTimeout(600);
+check("read receipts off: no Read ticks", (await page.getByLabel("Read", { exact: true }).count()) === 0 && (await page.locator("main p, main div").count()) > 10);
+privacy = "missing";
+await page.reload({ waitUntil: "networkidle" });
+await page.waitForTimeout(600);
+check("database without the RPC keeps Read ticks", (await page.getByLabel("Read", { exact: true }).count()) >= 1);
 
 // 8. Direct link to a conversation that is not unlocked: same rule as the inbox
 await page.goto(base + `/chat/${M2}`, { waitUntil: "networkidle" });

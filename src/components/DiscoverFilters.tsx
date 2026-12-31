@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Sliders, X, Zap, BadgeCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import {
   SheetFooter,
 } from "@/components/ui/sheet";
 import { useAuth } from "@/hooks/useAuth";
+import { inUnit, useMemberSettings } from "@/hooks/useMemberSettings";
 import { supabase } from "@/integrations/supabase/client";
 import { normalizeGender } from "@/lib/discoverFeed";
 import { toast } from "sonner";
@@ -33,6 +34,10 @@ export function DiscoverFilters({
 }: DiscoverFiltersProps) {
   const navigate = useNavigate();
   const { profile, refreshProfile } = useAuth();
+  const { settings, loading: settingsLoading, save: saveSettings } = useMemberSettings();
+  const unit = settings.discovery?.distanceUnit ?? "km";
+  const savedGlobal = settings.discovery?.global ?? false;
+  const savedFurtherAway = settings.discovery?.showFurtherAway ?? true;
 
   // Profiles store "women" / "men" (ProfileSetup), older rows "female",
   // "male" or "everyone": normalize so the switches show what is saved.
@@ -41,19 +46,28 @@ export function DiscoverFilters({
 
   const [isOpen, setIsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [distance, setDistance] = useState(profile?.distance_preference || 50);
+  const [distance, setDistance] = useState(profile?.distance_preference || 80);
   const [ageRange, setAgeRange] = useState<[number, number]>([
     profile?.age_min || 18,
     profile?.age_max || 45,
   ]);
   const [showMen, setShowMen] = useState(wantsEveryone || prefs.includes("men"));
   const [showWomen, setShowWomen] = useState(wantsEveryone || prefs.includes("women"));
-  const [globalMode, setGlobalMode] = useState(false);
+  const [globalMode, setGlobalMode] = useState(savedGlobal);
+  const [furtherAway, setFurtherAway] = useState(savedFurtherAway);
+
+  // The sheet can be opened before the saved settings have arrived.
+  useEffect(() => {
+    setGlobalMode(savedGlobal);
+    setFurtherAway(savedFurtherAway);
+  }, [savedGlobal, savedFurtherAway]);
 
   // Re-read the saved values each time the sheet opens (Settings may have changed them).
   const onOpenChange = (open: boolean) => {
     if (open && profile) {
-      setDistance(profile.distance_preference || 50);
+      setDistance(profile.distance_preference || 80);
+      setGlobalMode(savedGlobal);
+      setFurtherAway(savedFurtherAway);
       setAgeRange([profile.age_min || 18, profile.age_max || 45]);
       setShowMen(wantsEveryone || prefs.includes("men"));
       setShowWomen(wantsEveryone || prefs.includes("women"));
@@ -62,7 +76,7 @@ export function DiscoverFilters({
   };
 
   const handleApply = async () => {
-    if (!profile || saving) return;
+    if (!profile || saving || settingsLoading) return;
     if (!showMen && !showWomen) {
       toast.error("Pick at least one: Women or Men.");
       return;
@@ -76,7 +90,8 @@ export function DiscoverFilters({
       : [...(showWomen ? ["women"] : []), ...(showMen ? ["men"] : []), ...others];
 
     setSaving(true);
-    const { error } = await supabase
+    const discoveryChanged = globalMode !== savedGlobal || furtherAway !== savedFurtherAway;
+    const [{ error }, settingsSaved] = await Promise.all([supabase
       .from('profiles')
       .update({
         distance_preference: distance,
@@ -84,10 +99,15 @@ export function DiscoverFilters({
         age_max: ageRange[1],
         interested_in: interestedIn,
       })
-      .eq('id', profile.id);
+      .eq('id', profile.id),
+      discoveryChanged
+        ? saveSettings({ discovery: { ...settings.discovery, global: globalMode, showFurtherAway: furtherAway } })
+        : true,
+    ]);
     setSaving(false);
 
-    if (error) {
+    // The deck is built on the server: a choice kept only on this device would do nothing.
+    if (error || !settingsSaved) {
       toast.error("Failed to update preferences");
       return;
     }
@@ -147,13 +167,13 @@ export function DiscoverFilters({
               <div className="flex items-center justify-between">
                 <Label className="text-base font-medium">Maximum Distance</Label>
                 <span className="text-sm text-muted-foreground">
-                  {globalMode ? "Global" : `${distance} km`}
+                  {globalMode ? "Global" : `${inUnit(distance, unit)} ${unit}`}
                 </span>
               </div>
               <Slider
                 value={[distance]}
                 onValueChange={([value]) => setDistance(value)}
-                max={160}
+                max={500}
                 min={2}
                 step={1}
                 disabled={globalMode}
@@ -167,6 +187,17 @@ export function DiscoverFilters({
                   id="global-mode"
                   checked={globalMode}
                   onCheckedChange={setGlobalMode}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-4">
+                <Label htmlFor="further-away" className="text-sm text-muted-foreground">
+                  Show people further away if I run out of profiles to see
+                </Label>
+                <Switch
+                  id="further-away"
+                  checked={globalMode || furtherAway}
+                  disabled={globalMode}
+                  onCheckedChange={setFurtherAway}
                 />
               </div>
             </div>
@@ -219,7 +250,7 @@ export function DiscoverFilters({
                 Cancel
               </Button>
             </SheetClose>
-            <Button onClick={handleApply} disabled={saving} className="flex-1 gradient-primary">
+            <Button onClick={handleApply} disabled={saving || settingsLoading} className="flex-1 gradient-primary">
               {saving ? "Saving…" : "Apply"}
             </Button>
           </SheetFooter>

@@ -34,7 +34,7 @@ import {
   LANGUAGES_OPTIONS,
   SOCIAL_MEDIA_OPTIONS,
 } from "@/lib/preferenceOptions";
-import { useMemberSettings, type MemberSettings } from "@/hooks/useMemberSettings";
+import { inUnit, useMemberSettings, type MemberSettings } from "@/hooks/useMemberSettings";
 import { SHOW_ME_LABELS, showMeFrom, toggleShowMe, type ShowMe } from "@/lib/profileStatus";
 
 type Discovery = NonNullable<MemberSettings["discovery"]>;
@@ -447,7 +447,7 @@ export default function Settings() {
             <div className="p-4">
               <div className="flex justify-between mb-2">
                 <span className="font-medium text-foreground">Maximum Distance</span>
-                <span className="text-foreground">{distancePreference}{distanceUnit}.</span>
+                <span className="text-foreground">{inUnit(distancePreference, distanceUnit)} {distanceUnit}</span>
               </div>
               <Slider
                 value={[distancePreference]}

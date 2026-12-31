@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, MapPin, Briefcase, GraduationCap, BadgeCheck, Heart, X, Star, Languages, Share2 } from "lucide-react";
 import { shareLink } from "@/lib/share";
+import { useAuth } from "@/hooks/useAuth";
+import { formatDistance } from "@/hooks/useMemberSettings";
 
 interface Profile {
   id: string;
@@ -27,6 +29,7 @@ interface ProfileDetailProps {
 }
 
 export function ProfileDetail({ profile, onClose, onLike, onPass, onSuperLike }: ProfileDetailProps) {
+  const { user } = useAuth();
   const [currentPhoto, setCurrentPhoto] = useState(0);
 
   useEffect(() => {
@@ -106,7 +109,7 @@ export function ProfileDetail({ profile, onClose, onLike, onPass, onSuperLike }:
         {profile.distance != null && (
           <p className="text-muted-foreground text-sm flex items-center gap-1 mb-2">
             <MapPin className="w-4 h-4" />
-            {profile.distance < 1 ? "< 1" : profile.distance} km away
+            {formatDistance(profile.distance, user?.id)} away
           </p>
         )}
 

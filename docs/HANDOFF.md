@@ -67,6 +67,14 @@ proxy fix, CI smoke test of isexy.ca, release docs; no function, no
 migration). Merging it into this branch conflicts only in `WORKLOG.md`
 (checked with `git merge-tree`): do it before merging PR #2.
 
+**Update 2026-12-31** (read-only check of V1): `0001`-`0016` are applied;
+`0017_verification_notification_claims.sql` and
+`0018_discovery_and_privacy_settings.sql` are pending, so the dry run must list
+exactly these two ("Dry run OK: 2 migration(s)"). 0018 is additive and works
+with the client already live; the new client also works before it (read ticks
+stay on, distance and Go Global are saved but not applied). The plan below is
+the history of the 0013-0016 release.
+
 **Deploy plan** (main session / owner, in this order; nothing here was run
 against V1). Steps 1-3 belong together: once 0013/0014 are applied, the
 client still served from main loses the writes they close (step 3).
@@ -317,10 +325,10 @@ list: trust.md › Left.
 | 6 | Chat needs Premium or a chat unlock, and nothing can be bought pre-launch | Owner decides the rule; if relaxed, change the unlock check in `src/pages/Chat.tsx` and `src/lib/inbox.ts` together |
 | 7 | Theme is still coral pink, BRAND.md says electric blue on deep navy | Change `--primary`/`--secondary` (and the `to-pink-500` gradients, e.g. `AIChatWidget.tsx`) in `src/index.css` per BRAND.md, then re-run `accounts-layout.mjs` |
 | 8 | Greetings and replies recorded before wf/calls are WebM/MP4: Twilio cannot play them (browse by phone reads name + headline) and Safari cannot play WebM | Owner: ask those members to re-record, or add a server-side transcode to WAV |
-| 9 | No push/email when a match forms | Call the push/email functions with `type: "new_match"` from a DB webhook on `matches` INSERT (service role) |
-| 10 | Distance slider and Go Global do nothing | After the owner picks a default: add `AND (me.distance_preference IS NULL OR dist IS NULL OR dist <= me.distance_preference)` to `get_discover_feed` (in 0013 while unapplied, else a new migration); save Go Global as `distance_preference = NULL` in `DiscoverFilters.handleApply` |
-| 11 | First Impression text skips moderation | Run `useContentModeration` in Discover before `sendFirstImpression` (or check in `set_first_impression`) |
-| 12 | Saved but not honoured: Active Status, Send Read Receipts, distance unit, "who I'd like to see" filters | Active Status: SECURITY DEFINER RPC returning `last_active_at` NULL for members with `showActive = false`, used by `src/lib/inbox.ts`; read receipts: hide ticks for readers who turned them off |
+| 9 | No e-mail when a match forms (the push is sent by `src/lib/likes.ts`, needs the VAPID keys of #4) | Send it from a DB webhook on `matches` INSERT (service role): the e-mail function accepts only `new_message` from members |
+| 10 | Distance, Go Global, "further away" and "out of range" work in code (0018) but not on V1 | Deploy 0018. People in range come first; members further away follow unless the member turned that off |
+| 11 | First Impression text is checked in the app only | Repeat the check in `set_first_impression` so a direct API call cannot skip it |
+| 12 | Active Status, Send Read Receipts, Photo Verified Chat and the "who I'd like to see" filters work in code (0018) but not on V1 | Deploy 0018. Left: `profiles.last_active_at` and `messages.is_read` are still readable by a direct API call, so the first two are hidden in the app only |
 | 13 | Double Hangout half-built; group chats are never created | Pair deck + RPC writing `double_date_swipes`, creating `double_date_matches`, `group_chats` and 4 `group_chat_members` on a mutual like; or hide the entry |
 | 14 | No photos or voice messages in chat | `isexy-chat-media` bucket with match-member RLS, `messages.attachment_url/attachment_type`, upload + render in `Chat.tsx` |
 | 15 | The phone menu (IVR) speaks English only | Owner's French wording, then a language choice in `mainMenu` (`supabase/functions/_shared/twilio.ts`) with a fr-CA Polly voice (e.g. `Polly.Chantal`) |

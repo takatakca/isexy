@@ -111,6 +111,7 @@ export default function Chat() {
   const [isBanned, setIsBanned] = useState(false);
   /** Same rule as the inbox: chat needs premium or an unlock for this match. */
   const [locked, setLocked] = useState(false);
+  const [showReceipts, setShowReceipts] = useState(false);
   const [banMessage, setBanMessage] = useState("");
   const scrollerRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -299,6 +300,20 @@ export default function Chat() {
       photo_url: photoRes.data?.[0]?.photo_url,
     });
   }, [matchId, myId, isPremium, navigate]);
+
+  // "Send Read Receipts" of the other member. Until the server answers, a read
+  // message shows as sent; databases without the RPC (before 0018) show ticks.
+  useEffect(() => {
+    if (!matchId || !myId) return;
+    let cancelled = false;
+    setShowReceipts(false);
+    supabase.rpc("get_match_privacy", { p_match_id: matchId }).then(({ data, error }) => {
+      if (cancelled) return;
+      if (error) setShowReceipts(error.code === "PGRST202");
+      else setShowReceipts((data as { read_receipts?: boolean } | null)?.read_receipts === true);
+    });
+    return () => { cancelled = true; };
+  }, [matchId, myId]);
 
   /** Contact sheet closed: stay if the chat is now unlocked, otherwise back to the inbox. */
   const handleLockClosed = useCallback(async () => {
@@ -601,6 +616,11 @@ export default function Chat() {
         setMessages((prev) => prev.filter((m) => m.id !== tempId));
         void checkBanStatus();
         toast.error("Messaging is paused on your account.");
+      } else if (text.includes("photo_verified_only")) {
+        setMessages((prev) => prev.filter((m) => m.id !== tempId));
+        toast.error(`${otherProfile?.first_name ?? "This member"} only receives messages from Photo Verified members.`, {
+          action: { label: "Get verified", onClick: () => navigate("/photo-verification") },
+        });
       } else if (text.includes("blocked")) {
         setMessages((prev) => prev.filter((m) => m.id !== tempId));
         toast.error("You can't message this member.");
@@ -704,7 +724,7 @@ export default function Chat() {
   const renderReadReceipt = (message: Message) => {
     if (message.sender_id !== myId || message.failed) return null;
     if (message.pending) return <Clock className="w-3.5 h-3.5 text-primary-foreground/70" aria-label="Sending" />;
-    if (message.is_read) return <CheckCheck className="w-4 h-4 text-primary-foreground" aria-label="Read" />;
+    if (message.is_read && showReceipts) return <CheckCheck className="w-4 h-4 text-primary-foreground" aria-label="Read" />;
     return <Check className="w-4 h-4 text-primary-foreground/70" aria-label="Sent" />;
   };
 

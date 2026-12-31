@@ -87,6 +87,7 @@ const likes = (calls) => calls.filter((c) => c.path.includes("/rpc/perform_like"
       "/rest/v1/matches": ({ m, path, json }) => (m === "GET" && path.includes(pid(1)) ? json({ id: "match-carla" }) : undefined),
       "/rest/v1/chat_subscriptions": ({ json }) => json([]),
       "/rest/v1/user_credits": ({ json }) => json(null),
+      "/rest/v1/user_preferences": ({ m, json }) => (m === "GET" ? json({ preferred_language: "en", auto_translate: false, settings: { discovery: { distanceUnit: "mi" } } }) : json([{ id: "pref-1" }])),
     },
   });
   const { page, calls } = s;
@@ -110,6 +111,8 @@ const likes = (calls) => calls.filter((c) => c.path.includes("/rpc/perform_like"
   const matchVisible = await page.getByRole("dialog", { name: /match/i }).isVisible().catch(() => false);
   await page.screenshot({ path: `${out}/A3_match.png` });
   check("A3 like button on Carla → It's a Match dialog", matchVisible);
+  const push = calls.filter((c) => c.path.includes("isexy-send-push-notification"));
+  check("A3b match → one push to the other member, no name in it", push.length === 1 && push[0].body?.userId === pid(1) && push[0].body?.data?.type === "new_match" && push[0].body?.data?.url === "/chat/match-carla" && !/Alex/.test(JSON.stringify(push[0].body)), JSON.stringify(push.map((c) => c.body)));
   await page.getByRole("button", { name: /chat now/i }).click();
   await page.waitForTimeout(600);
   const contact = await page.getByText("Contact Carla").isVisible().catch(() => false);
@@ -143,6 +146,13 @@ const likes = (calls) => calls.filter((c) => c.path.includes("/rpc/perform_like"
   await page.getByRole("button", { name: "Apply" }).click(); await page.waitForTimeout(500);
   const patches = calls.filter((c) => c.m === "PATCH" && c.path.includes("/rest/v1/profiles") && c.body?.interested_in).length;
   check("A10 cannot save an empty Show-me", patches === 1 && /Pick at least one/.test(await toastText(page)), await toastText(page));
+  // Go Global is a server setting: it must be saved, next to the other discovery choices.
+  await page.locator("#show-women").click();
+  await page.locator("#global-mode").click();
+  await page.getByRole("button", { name: "Apply" }).click(); await page.waitForTimeout(800);
+  const saved = calls.filter((c) => c.path.includes("/rest/v1/user_preferences") && c.m !== "GET" && c.body?.settings?.discovery);
+  check("A11 Go Global saved to settings.discovery, other choices kept", saved.length === 1 && saved[0].body.settings.discovery.global === true && saved[0].body.settings.discovery.distanceUnit === "mi", JSON.stringify(saved.map((c) => c.body)));
+  check("A12 cards use the saved distance unit (mi)", /\d mi/.test(await page.locator("main").innerText()) && !/\d km/.test(await page.locator("main").innerText()));
   check("A* no page errors", s.errors.length === 0, s.errors.join(" | "));
   await s.ctx.close();
 }
@@ -166,6 +176,9 @@ const likes = (calls) => calls.filter((c) => c.path.includes("/rpc/perform_like"
   await page.getByRole("button", { name: "Cancel" }).click(); await page.waitForTimeout(500);
   check("B1 First Impression opens; X cancels without a Super Like", modal && likes(calls).length === 0 && (await topName(page)) === "Bea", likes(calls).join(","));
   await page.getByRole("button", { name: "Super Like" }).click(); await page.waitForTimeout(400);
+  await page.getByPlaceholder(/Say something/).fill("Text me at 514 555 0123");
+  await page.getByRole("button", { name: /Send Super Like/ }).click(); await page.waitForTimeout(500);
+  check("B1b contact details in a First Impression are refused, nothing sent", likes(calls).length === 0 && (await page.getByRole("dialog", { name: "First Impression" }).isVisible()) && /Remove phone numbers/.test(await toastText(page)), await toastText(page));
   await page.getByPlaceholder(/Say something/).fill("Hi Bea, which trail is your favourite?");
   await page.getByRole("button", { name: /Send Super Like/ }).click(); await page.waitForTimeout(1200);
   const fi = calls.find((c) => c.path.includes("/rpc/set_first_impression"));

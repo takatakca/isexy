@@ -26,6 +26,24 @@ export async function findMatchId(meId: string, otherId: string): Promise<string
 }
 
 /**
+ * Push to the member who liked first and is not looking at the screen now.
+ * The function checks the match and honours their "New Matches" switch.
+ */
+function notifyNewMatch(otherId: string, matchId: string) {
+  supabase.functions
+    .invoke("isexy-send-push-notification", {
+      body: {
+        userId: otherId,
+        title: "It's a match!",
+        body: "Someone you liked likes you back. Say hello.",
+        tag: `match-${matchId}`,
+        data: { type: "new_match", matchId, url: `/chat/${matchId}` },
+      },
+    })
+    .catch(() => undefined);
+}
+
+/**
  * Record a like / pass / super like through the server (rate limit, like
  * counters, idempotent insert; the mutual-like trigger creates the match).
  * Resolves with the match id when this swipe made a match.
@@ -57,7 +75,10 @@ export async function performSwipe(me: Swiper, profileId: string, action: SwipeA
 
     if (action !== "pass" && !result?.already_swiped) {
       const matchId = await findMatchId(me.id, profileId);
-      if (matchId) return { status: "ok", matchId, likesRemaining };
+      if (matchId) {
+        notifyNewMatch(profileId, matchId);
+        return { status: "ok", matchId, likesRemaining };
+      }
     }
     return { status: "ok", likesRemaining };
   } catch (e) {

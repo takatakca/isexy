@@ -71,6 +71,7 @@ SQL is checked separately on a throwaway local Postgres 16, like the CI
 (dry run, `--apply`, re-run), then `scripts/isexy/test/0013-smoke.sql`,
 `calls-smoke.sql` (part D), `rewards-smoke.sql` (part R),
 `security-smoke.sql` (0014), `live-functions-compat.sql`,
-`trust-smoke.sql` (0015) and `ads-smoke.sql` (0016), each inside BEGIN/ROLLBACK with
+`trust-smoke.sql` (0015), `ads-smoke.sql` (0016) and
+`discovery-settings-smoke.sql` (0018), each inside BEGIN/ROLLBACK with
 `psql -v ON_ERROR_STOP=1` (instructions at the top of each file; CI runs the
 same loop). Never point these at V1.

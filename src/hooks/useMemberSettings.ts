@@ -57,6 +57,19 @@ function writeCache(userId: string, settings: MemberSettings) {
   }
 }
 
+const KM_PER_MILE = 1.609344;
+
+/** Distances are stored in km; this converts for display only. */
+export function inUnit(km: number, unit: "km" | "mi"): number {
+  return unit === "mi" ? Math.max(1, Math.round(km / KM_PER_MILE)) : km;
+}
+
+/** "12 km" or "7 mi", in the unit saved in Settings (read from the device copy). */
+export function formatDistance(km: number, userId?: string): string {
+  const unit = readCache(userId).discovery?.distanceUnit === "mi" ? "mi" : "km";
+  return `${km < 1 ? "< 1" : inUnit(km, unit)} ${unit}`;
+}
+
 export function useMemberSettings() {
   const { user } = useAuth();
   const { language, autoTranslate } = useLanguage();

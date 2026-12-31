@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Star, Send } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
+import { checkContent } from "@/hooks/useContentModeration";
+import { toast } from "sonner";
 
 interface FirstImpressionModalProps {
   isOpen: boolean;
@@ -29,6 +31,11 @@ export function FirstImpressionModal({
 
   const handleSend = useCallback(() => {
     if (message.trim().length === 0) return;
+    // Same rule as chat: contact details are never sent.
+    if (!checkContent(message).isClean) {
+      toast.error("Remove phone numbers, emails, addresses and social handles before sending.");
+      return;
+    }
     onSend(message.trim());
     setMessage("");
   }, [message, onSend]);

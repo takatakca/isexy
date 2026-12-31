@@ -3418,6 +3418,10 @@ export type Database = {
         Args: never
         Returns: boolean
       }
+      get_match_privacy: {
+        Args: { p_match_id: string }
+        Returns: Json
+      }
       mark_messages_read: {
         Args: { p_match_id: string }
         Returns: number

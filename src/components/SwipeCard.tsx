@@ -1,5 +1,7 @@
 import { forwardRef, useState, type CSSProperties } from "react";
 import { MapPin, Briefcase, GraduationCap, BadgeCheck, Languages, Heart, X, Star, Info } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { formatDistance } from "@/hooks/useMemberSettings";
 
 export interface SwipeCardProfile {
   id: string;
@@ -33,6 +35,7 @@ export const SwipeCard = forwardRef<HTMLDivElement, SwipeCardProps>(function Swi
   { profile, isBehind = false, onOpenDetails, style },
   ref,
 ) {
+  const { user } = useAuth();
   const [photoIndex, setPhotoIndex] = useState(0);
   const photos = profile.photos;
   const photo = photos[Math.min(photoIndex, photos.length - 1)];
@@ -116,7 +119,7 @@ export const SwipeCard = forwardRef<HTMLDivElement, SwipeCardProps>(function Swi
 
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-white/85 mb-2">
           {profile.distance != null ? (
-            <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" />{profile.distance < 1 ? "< 1" : profile.distance} km{profile.city ? ` · ${profile.city}` : ""}</span>
+            <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" />{formatDistance(profile.distance, user?.id)}{profile.city ? ` · ${profile.city}` : ""}</span>
           ) : profile.city ? (
             <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5" />{profile.city}</span>
           ) : null}
