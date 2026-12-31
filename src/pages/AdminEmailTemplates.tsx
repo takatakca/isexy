@@ -103,7 +103,7 @@ const AdminEmailTemplates = () => {
 
       if (error) throw error;
       setTemplates(data || []);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Error fetching templates:", error);
       toast({ title: "Error", description: "Failed to load email templates", variant: "destructive" });
     } finally {
@@ -141,7 +141,7 @@ const AdminEmailTemplates = () => {
       toast({ title: "Template saved", description: `${selectedTemplate.name} has been updated` });
       setSelectedTemplate(null);
       fetchTemplates();
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Error saving template:", error);
       toast({ title: "Error", description: "Failed to save template", variant: "destructive" });
     } finally {

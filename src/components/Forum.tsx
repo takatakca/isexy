@@ -79,7 +79,7 @@ export default function Forum() {
 
   const fetchCategories = async () => {
     const { data, error } = await supabase
-      .from("forum_categories" as any)
+      .from("forum_categories" as never)
       .select("*")
       .order("sort_order");
 
@@ -90,10 +90,11 @@ export default function Forum() {
     }
     
     // Get post counts for each category
+    const rows = (data as unknown as ForumCategory[] | null) || [];
     const categoriesWithCounts = await Promise.all(
-      ((data as any[]) || []).map(async (cat: any) => {
+      rows.map(async (cat) => {
         const { count } = await supabase
-          .from("forum_posts" as any)
+          .from("forum_posts" as never)
           .select("*", { count: "exact", head: true })
           .eq("category_id", cat.id);
         return { ...cat, post_count: count || 0 } as ForumCategory;
@@ -106,7 +107,7 @@ export default function Forum() {
   const fetchPosts = async (categoryId: string) => {
     setLoading(true);
     const { data, error } = await supabase
-      .from("forum_posts" as any)
+      .from("forum_posts" as never)
       .select("*")
       .eq("category_id", categoryId)
       .order("is_pinned", { ascending: false })
@@ -123,7 +124,7 @@ export default function Forum() {
   const fetchReplies = async (postId: string) => {
     setLoading(true);
     const { data, error } = await supabase
-      .from("forum_replies" as any)
+      .from("forum_replies" as never)
       .select("*")
       .eq("post_id", postId)
       .order("created_at");
@@ -149,8 +150,8 @@ export default function Forum() {
 
     // Increment view count
     await supabase
-      .from("forum_posts" as any)
-      .update({ view_count: post.view_count + 1 })
+      .from("forum_posts" as never)
+      .update({ view_count: post.view_count + 1 } as never)
       .eq("id", post.id);
   };
 
@@ -167,13 +168,13 @@ export default function Forum() {
 
     setSubmitting(true);
 
-    const { error } = await supabase.from("forum_posts" as any).insert({
+    const { error } = await supabase.from("forum_posts" as never).insert({
       category_id: selectedCategory.id,
       author_id: profile.id,
       author_name: profile.first_name,
       title: newPostTitle.trim(),
       content: newPostContent.trim(),
-    } as any);
+    } as never);
 
     if (error) {
       toast.error("Failed to create post");
@@ -201,12 +202,12 @@ export default function Forum() {
 
     setSubmitting(true);
 
-    const { error } = await supabase.from("forum_replies" as any).insert({
+    const { error } = await supabase.from("forum_replies" as never).insert({
       post_id: selectedPost.id,
       author_id: profile.id,
       author_name: profile.first_name,
       content: newReply.trim(),
-    } as any);
+    } as never);
 
     if (error) {
       toast.error("Failed to post reply");

@@ -84,7 +84,7 @@ export default function AdminPaymentTests() {
     // boost_transactions.action from webhook is "credit" (not "purchase").
     // boost_transactions.boost_type values: "super_like" | "boost" | "primetime_boost" | "super_boost".
     const [evRes, credRes, slRes, boostRes, giftRes, donRes, subRes, paidSubsRes, phoneRes, videoRes, chatSubRes] = await Promise.all([
-      supabase.from("stripe_webhook_events" as any).select("*").order("created_at", { ascending: false }).limit(50),
+      supabase.from("stripe_webhook_events" as never).select("*").order("created_at", { ascending: false }).limit(50),
       supabase.from("credit_transactions").select("id", { count: "exact", head: true })
         .gte("created_at", since).eq("type", "purchase").eq("category", "general").not("stripe_session_id", "is", null),
       supabase.from("boost_transactions").select("id", { count: "exact", head: true })
@@ -136,7 +136,7 @@ export default function AdminPaymentTests() {
       duplicate: evs.some(e => e.processing_status === "skipped_duplicate"),
     });
     const { data: gateData } = await supabase.functions.invoke("isexy-payments-gate-status");
-    if (gateData) setGate(gateData as any);
+    if (gateData) setGate(gateData as { liveEnabled: boolean; mode: string; blocked: boolean });
     setRefreshing(false);
   };
 

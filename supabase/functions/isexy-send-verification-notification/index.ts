@@ -276,7 +276,7 @@ export async function handleVerificationNotification(req: Request, authorize: (r
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
-  } catch (error: any) {
+  } catch {
     console.error("Error sending verification notification");
     return new Response(
       JSON.stringify({ error: "Could not send verification notification" }),

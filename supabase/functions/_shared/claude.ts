@@ -40,7 +40,7 @@ export function streamChatAsSse(
           output_config: { effort: "low" },
           ...FALLBACK,
           // deno-lint-ignore no-explicit-any
-        } as any);
+        } as unknown as Parameters<typeof client.beta.messages.stream>[0]);
         for await (const event of stream) {
           if (event.type === "content_block_delta" && event.delta.type === "text_delta" && event.delta.text) {
             send(controller, event.delta.text);
@@ -70,13 +70,11 @@ export async function completeText(
     output_config: { effort: "low" },
     ...FALLBACK,
     // deno-lint-ignore no-explicit-any
-  } as any);
+  } as unknown as Parameters<typeof client.beta.messages.create>[0]);
   if (response.stop_reason === "refusal") return null;
-  const text = response.content
-    // deno-lint-ignore no-explicit-any
-    .filter((b: any) => b.type === "text")
-    // deno-lint-ignore no-explicit-any
-    .map((b: any) => b.text)
+  const text = (response.content as Array<{ type: string; text?: string }>)
+    .filter((b) => b.type === "text")
+    .map((b) => b.text ?? "")
     .join("")
     .trim();
   return text || null;

@@ -87,8 +87,8 @@ export default function CubanSignup() {
       } else {
         toast.error("Could not send verification code. Please try again.");
       }
-    } catch (error: any) {
-      toast.error(error.message || "Failed to send code. You can skip this step.");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Failed to send code. You can skip this step.");
     }
     setSendingCode(false);
   };
@@ -110,8 +110,8 @@ export default function CubanSignup() {
       } else {
         toast.error(response.data?.error || "Verification failed");
       }
-    } catch (error: any) {
-      toast.error(error.message || "Verification failed");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Verification failed");
     }
   };
 
@@ -178,8 +178,8 @@ export default function CubanSignup() {
           setIsRecordingVideo(false);
         }
       }, 15000);
-    } catch (error: any) {
-      toast.error("Could not access camera: " + error.message);
+    } catch (error: unknown) {
+      toast.error("Could not access camera: " + (error instanceof Error ? error.message : String(error)));
     }
   };
 
@@ -222,8 +222,8 @@ export default function CubanSignup() {
           setIsRecordingAudio(false);
         }
       }, 30000);
-    } catch (error: any) {
-      toast.error("Could not access microphone: " + error.message);
+    } catch (error: unknown) {
+      toast.error("Could not access microphone: " + (error instanceof Error ? error.message : String(error)));
     }
   };
 
@@ -254,9 +254,9 @@ export default function CubanSignup() {
       }
       // Return the storage path (bucket is private, so no public URL)
       return path;
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Upload exception:', err);
-      toast.error(`Upload failed: ${err.message}`);
+      toast.error(`Upload failed: ${err instanceof Error ? err.message : String(err)}`);
       return null;
     }
   };
@@ -304,7 +304,7 @@ export default function CubanSignup() {
 
       if (!currentProfile) throw new Error("Could not create profile");
 
-      const profileId = (currentProfile as any).id;
+      const profileId = (currentProfile as { id: string }).id;
       let carnetFrontUrl = null;
       let carnetBackUrl = null;
       let videoUrl = null;
@@ -343,7 +343,7 @@ export default function CubanSignup() {
       if (countryUpdateError) throw countryUpdateError;
 
       // Submit verification
-      const { error } = await supabase.from("cuban_verifications" as any).insert({
+      const { error } = await supabase.from("cuban_verifications" as never).insert({
         profile_id: profileId,
         whatsapp_number: whatsappNumber || "not-provided",
         whatsapp_verified: whatsappVerified,
@@ -354,16 +354,16 @@ export default function CubanSignup() {
         video_verified: !!videoFile,
         audio_url: audioUrl,
         audio_verified: !!audioFile,
-      } as any);
+      } as never);
 
       if (error) throw error;
 
       setUploadProgress(100);
       toast.success("Verification submitted! We'll review your application within 24 hours.");
       navigate("/profile-setup");
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Submission error:", error);
-      toast.error(error.message || "Failed to submit verification");
+      toast.error(error instanceof Error ? error.message : "Failed to submit verification");
     }
 
     setIsSubmitting(false);

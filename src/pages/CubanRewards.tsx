@@ -195,7 +195,7 @@ export default function CubanRewards() {
         ].map((tab) => (
           <button
             key={tab.id}
-            onClick={() => setSelectedTab(tab.id as any)}
+            onClick={() => setSelectedTab(tab.id as "earn" | "history" | "redeem")}
             className={`flex-1 py-3 text-sm font-semibold border-b-2 transition-colors ${
               selectedTab === tab.id
                 ? "border-primary text-primary"

@@ -26,8 +26,14 @@ const MISSED_CALL_MAX_AGE_MS = 5 * 60_000;
  * (this endpoint used to let anyone message any member with any name).
  */
 async function resolveCall(
-  // deno-lint-ignore no-explicit-any
-  admin: any,
+  admin: {
+    auth: { getUser(token: string): Promise<{ data?: { user?: { id: string } | null } }> };
+    from(table: string): {
+      select(cols: string): {
+        eq(col: string, val: string): { maybeSingle(): Promise<{ data: Record<string, unknown> | null }> };
+      };
+    };
+  },
   req: Request,
   matchId: unknown,
 ): Promise<{ ok: true; callerId: string; callerName: string; receiverId: string } | { ok: false; status: number; error: string }> {
@@ -35,8 +41,10 @@ async function resolveCall(
   const { data: auth } = await admin.auth.getUser(token);
   if (!auth?.user) return { ok: false, status: 401, error: "Sign in required" };
   if (typeof matchId !== "string") return { ok: false, status: 400, error: "matchId required" };
-  const { data: caller } = await admin.from("profiles").select("id, first_name").eq("user_id", auth.user.id).maybeSingle();
-  const { data: match } = await admin.from("matches").select("profile1_id, profile2_id, is_active").eq("id", matchId).maybeSingle();
+  const { data: callerData } = await admin.from("profiles").select("id, first_name").eq("user_id", auth.user.id).maybeSingle();
+  const { data: matchData } = await admin.from("matches").select("profile1_id, profile2_id, is_active").eq("id", matchId).maybeSingle();
+  const caller = callerData as { id: string; first_name?: string | null } | null;
+  const match = matchData as { profile1_id: string; profile2_id: string; is_active?: boolean } | null;
   if (!caller || !match || match.is_active === false || (match.profile1_id !== caller.id && match.profile2_id !== caller.id)) {
     return { ok: false, status: 403, error: "Not allowed" };
   }

@@ -934,7 +934,7 @@ export default function Licenses() {
     const query = searchQuery.toLowerCase();
     
     // First filter by search and license type
-    let filteredGroups: LicenseGroup[] = licensesData.map(group => ({
+    const filteredGroups: LicenseGroup[] = licensesData.map(group => ({
       ...group,
       items: group.items.filter(item => {
         const matchesSearch = !query || 

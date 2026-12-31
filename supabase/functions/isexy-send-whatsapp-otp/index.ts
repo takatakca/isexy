@@ -71,7 +71,7 @@ Deno.serve(async (req) => {
     }
 
     // Normalize phone number
-    const normalizedPhone = phoneNumber.replace(/[\s\-\(\)]/g, "");
+    const normalizedPhone = phoneNumber.replace(/[\s\-()]/g, "");
     if (!/^\+?\d{8,15}$/.test(normalizedPhone)) {
       return new Response(
         JSON.stringify({ error: "Enter a valid phone number with country code." }),
@@ -209,10 +209,10 @@ Deno.serve(async (req) => {
       JSON.stringify({ error: "Invalid action" }),
       { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("WhatsApp OTP error:", error);
     return new Response(
-      JSON.stringify({ error: error.message || "Failed to process OTP" }),
+      JSON.stringify({ error: error instanceof Error ? error.message : "Failed to process OTP" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

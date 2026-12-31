@@ -288,8 +288,8 @@ Deno.serve(async (req) => {
         } else {
           successCount++;
         }
-      } catch (err: any) {
-        errors.push(`Batch ${i}: ${err.message}`);
+      } catch (err: unknown) {
+        errors.push(`Batch ${i}: ${err instanceof Error ? err.message : String(err)}`);
       }
 
       // Add small delay every 50 profiles to avoid rate limits
@@ -306,7 +306,7 @@ Deno.serve(async (req) => {
       .limit(500);
 
     if (insertedProfiles) {
-      const photos = insertedProfiles.map((profile: any, index: number) => {
+      const photos = insertedProfiles.map((profile: { id: string }, index: number) => {
         // Determine gender from profile to select appropriate photo
         const isMale = index % 2 === 0; // Alternate for variety
         const photoPool = isMale ? malePhotoUrls : femalePhotoUrls;
@@ -331,10 +331,10 @@ Deno.serve(async (req) => {
       }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Error:", error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: error instanceof Error ? error.message : String(error) }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }

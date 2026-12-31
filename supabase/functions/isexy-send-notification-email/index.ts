@@ -314,7 +314,7 @@ const handler = async (req: Request): Promise<Response> => {
       JSON.stringify({ success: true }),
       { status: 200, headers: { "Content-Type": "application/json", ...corsHeaders } }
     );
-  } catch (error: any) {
+  } catch {
     console.error("Error sending notification email");
     return new Response(
       JSON.stringify({ error: "Could not send notification" }),
