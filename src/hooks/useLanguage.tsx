@@ -38,7 +38,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
     try {
       const { data, error } = await supabase
-        .from('user_preferences' as any)
+        .from('user_preferences' as never)
         .select('preferred_language, auto_translate')
         .eq('user_id', user.id)
         .single();
@@ -48,9 +48,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       }
 
       if (data) {
-        const lang = getLanguageByCode((data as any).preferred_language);
+        const prefs = data as unknown as { preferred_language: string; auto_translate: boolean };
+        const lang = getLanguageByCode(prefs.preferred_language);
         if (lang) setLanguageState(lang);
-        setAutoTranslateState((data as any).auto_translate);
+        setAutoTranslateState(prefs.auto_translate);
       }
     } catch (error) {
       console.error('Error:', error);
@@ -66,12 +67,12 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     if (user) {
       try {
         const { error } = await supabase
-          .from('user_preferences' as any)
+          .from('user_preferences' as never)
           .upsert({
             user_id: user.id,
             preferred_language: lang.code,
             auto_translate: autoTranslate,
-          } as any, { onConflict: 'user_id' });
+          } as never, { onConflict: 'user_id' });
 
         if (error) console.error('Error saving language:', error);
       } catch (error) {
@@ -86,12 +87,12 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     if (user) {
       try {
         const { error } = await supabase
-          .from('user_preferences' as any)
+          .from('user_preferences' as never)
           .upsert({
             user_id: user.id,
             preferred_language: language.code,
             auto_translate: value,
-          } as any, { onConflict: 'user_id' });
+          } as never, { onConflict: 'user_id' });
 
         if (error) console.error('Error saving auto_translate:', error);
       } catch (error) {

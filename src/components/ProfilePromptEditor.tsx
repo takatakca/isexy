@@ -70,7 +70,7 @@ export function ProfilePromptEditor({
     <div className="space-y-3">
       {/* Existing Prompts */}
       {prompts.map((prompt) => {
-        const promptData = getPromptById(prompt.promptId as any);
+        const promptData = getPromptById(prompt.promptId as Parameters<typeof getPromptById>[0]);
         if (!promptData) return null;
 
         return (
@@ -156,7 +156,7 @@ export function ProfilePromptEditor({
       <Drawer open={!!editingPrompt} onOpenChange={() => setEditingPrompt(null)}>
         <DrawerContent className="max-h-[85vh]">
           {editingPrompt && (() => {
-            const promptData = getPromptById(editingPrompt.promptId as any);
+            const promptData = getPromptById(editingPrompt.promptId as Parameters<typeof getPromptById>[0]);
             if (!promptData) return null;
 
             return (

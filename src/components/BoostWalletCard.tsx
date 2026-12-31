@@ -54,8 +54,8 @@ export default function BoostWalletCard({ profileId }: BoostWalletCardProps) {
       } else {
         toast.error((result?.error as string) || "Failed to use boost");
       }
-    } catch (e: any) {
-      toast.error(e.message || "Failed to activate boost");
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Failed to activate boost");
     } finally {
       setUsing(null);
     }

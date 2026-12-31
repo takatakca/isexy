@@ -4,8 +4,13 @@
 
 type Member = { id: string; email?: string | null; phone?: string | null };
 
-// deno-lint-ignore no-explicit-any
-type StripeLike = any;
+interface StripeLike {
+  customers: {
+    search(args: { query: string; limit: number }): Promise<{ data: Array<{ id?: string; metadata?: Record<string, string> }> }>;
+    list(args: { email: string; limit: number }): Promise<{ data: Array<{ id?: string; metadata?: Record<string, string> }> }>;
+    create(args: Record<string, unknown>): Promise<{ id: string }>;
+  };
+}
 
 export async function findStripeCustomerId(stripe: StripeLike, member: Member): Promise<string | null> {
   const byId = await stripe.customers.search({ query: `metadata['isexy_user_id']:'${member.id}'`, limit: 1 });

@@ -39,14 +39,14 @@ export function LiveChatWidget() {
     const channel = supabase
       .channel(`live-chat-${sessionId}`)
       .on(
-        "postgres_changes" as any,
+        "postgres_changes" as "system",
         {
           event: "INSERT",
           schema: "isexy",
           table: "live_chat_messages",
           filter: `session_id=eq.${sessionId}`,
-        },
-        (payload: any) => {
+        } as never,
+        (payload: { new: unknown }) => {
           const newMsg = payload.new as Message;
           setMessages((prev) => [...prev, newMsg]);
         }
@@ -63,34 +63,35 @@ export function LiveChatWidget() {
     try {
       // Create a new chat session
       const { data, error } = await supabase
-        .from("live_chat_sessions" as any)
+        .from("live_chat_sessions" as never)
         .insert({
           user_id: user?.id || null,
           status: "waiting",
-        } as any)
+        } as never)
         .select()
         .single();
 
       if (error) throw error;
 
-      setSessionId((data as any).id);
+      const createdSessionId = (data as unknown as { id: string }).id;
+      setSessionId(createdSessionId);
 
       // Add welcome message
-      await supabase.from("live_chat_messages" as any).insert({
-        session_id: (data as any).id,
+      await supabase.from("live_chat_messages" as never).insert({
+        session_id: createdSessionId,
         content: "Welcome to ISEXY Support! An agent will be with you shortly. In the meantime, feel free to describe your issue.",
         sender_type: "system",
-      } as any);
+      } as never);
 
       // Fetch initial messages
       const { data: msgs } = await supabase
-        .from("live_chat_messages" as any)
+        .from("live_chat_messages" as never)
         .select("*")
-        .eq("session_id", (data as any).id)
+        .eq("session_id", createdSessionId)
         .order("created_at");
 
       setMessages((msgs as unknown as Message[]) || []);
-    } catch (err: any) {
+    } catch (err: unknown) {
       toast.error("Failed to start chat session");
       console.error(err);
     } finally {
@@ -106,12 +107,12 @@ export function LiveChatWidget() {
     setLoading(true);
 
     try {
-      const { error } = await supabase.from("live_chat_messages" as any).insert({
+      const { error } = await supabase.from("live_chat_messages" as never).insert({
         session_id: sessionId,
         content,
         sender_type: "user",
         sender_id: user?.id || null,
-      } as any);
+      } as never);
 
       if (error) throw error;
     } catch (err) {
@@ -132,8 +133,8 @@ export function LiveChatWidget() {
   const endChat = async () => {
     if (sessionId) {
       await supabase
-        .from("live_chat_sessions" as any)
-        .update({ status: "closed", ended_at: new Date().toISOString() } as any)
+        .from("live_chat_sessions" as never)
+        .update({ status: "closed", ended_at: new Date().toISOString() } as never)
         .eq("id", sessionId);
     }
     setSessionId(null);

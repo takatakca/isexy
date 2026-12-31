@@ -19,7 +19,20 @@ interface ProfileCompletionResult {
   loading: boolean;
 }
 
-export function useProfileCompletion(profileId?: string, profile?: any): ProfileCompletionResult {
+interface ProfileCompletionInput {
+  prompts?: unknown;
+  bio?: string | null;
+  interests?: unknown[] | null;
+  is_verified?: boolean | null;
+  job_title?: string | null;
+  school?: string | null;
+  city?: string | null;
+  drinking?: string | null;
+  workout?: string | null;
+  pets?: string | unknown[] | null;
+}
+
+export function useProfileCompletion(profileId?: string, profile?: ProfileCompletionInput | null): ProfileCompletionResult {
   const [photoCount, setPhotoCount] = useState(0);
   const [loading, setLoading] = useState(true);
 

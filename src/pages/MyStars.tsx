@@ -60,8 +60,9 @@ export default function MyStars() {
         .maybeSingle();
 
       if (starsData) {
-        setStarsBalance((starsData as any).stars_balance || 0);
-        setLifetimeReceived((starsData as any).lifetime_stars_received || 0);
+        const stars = starsData as { stars_balance?: number; lifetime_stars_received?: number };
+        setStarsBalance(stars.stars_balance || 0);
+        setLifetimeReceived(stars.lifetime_stars_received || 0);
       }
 
       // Fetch transactions
@@ -127,7 +128,7 @@ export default function MyStars() {
       setShowCashout(false);
       setCashoutAmount("");
       fetchStarsData();
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Cashout error:", error);
       toast.error("Failed to submit cashout request");
     } finally {
@@ -251,8 +252,8 @@ export default function MyStars() {
                   <div className="flex-1">
                     <p className="font-medium text-foreground">
                       {isReceived 
-                        ? `From ${(tx.sender_profile as any)?.first_name || "User"}`
-                        : `To ${(tx.receiver_profile as any)?.first_name || "User"}`
+                        ? `From ${(tx.sender_profile as { first_name?: string } | null)?.first_name || "User"}`
+                        : `To ${(tx.receiver_profile as { first_name?: string } | null)?.first_name || "User"}`
                       }
                     </p>
                     <p className="text-xs text-muted-foreground">

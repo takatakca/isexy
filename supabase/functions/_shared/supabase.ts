@@ -5,10 +5,10 @@ export type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.57.2
 
 export const ISEXY_SCHEMA = "isexy";
 
-// deno-lint-ignore no-explicit-any
-export function createClient(url: string, key: string, options: Record<string, any> = {}) {
+export function createClient(url: string, key: string, options: Record<string, unknown> = {}) {
+  const existingDb = typeof options.db === "object" && options.db !== null ? (options.db as Record<string, unknown>) : {};
   return createSupabaseClient(url, key, {
     ...options,
-    db: { ...(options.db ?? {}), schema: ISEXY_SCHEMA },
+    db: { ...existingDb, schema: ISEXY_SCHEMA },
   });
 }

@@ -46,7 +46,7 @@ serve(async (req) => {
     console.log(`[VERIFY-IAP] Receipt verification request for ${platform}`);
 
     let verified = false;
-    let subscriptionData: any = null;
+    let subscriptionData: Record<string, unknown> | null = null;
 
     if (platform === "google") {
       // TODO: Implement Google Play receipt verification

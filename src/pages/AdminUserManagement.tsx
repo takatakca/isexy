@@ -186,7 +186,7 @@ export default function AdminUserManagement() {
       setSelectedUser(null);
       setSelectedRole("");
       await fetchUsers();
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Error assigning role:", error);
       toast.error(staffErrorText(error));
     } finally {
@@ -227,9 +227,9 @@ export default function AdminUserManagement() {
         max_uses: null,
       });
       await fetchCouponCodes();
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Error creating coupon:", error);
-      toast.error(error.message || "Failed to create coupon");
+      toast.error(error instanceof Error ? error.message : "Failed to create coupon");
     } finally {
       setCreatingCoupon(false);
     }
@@ -246,8 +246,8 @@ export default function AdminUserManagement() {
 
       toast.success(`Coupon ${!isActive ? "activated" : "deactivated"}`);
       await fetchCouponCodes();
-    } catch (error: any) {
-      toast.error(error.message || "Failed to update coupon");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Failed to update coupon");
     }
   };
 

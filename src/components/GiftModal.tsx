@@ -24,7 +24,7 @@ interface GiftModalProps {
   recipientName: string;
 }
 
-const categoryIcons: Record<string, any> = {
+const categoryIcons: Record<string, React.ComponentType<{ className?: string }>> = {
   stars: Star,
   phone_topup: Phone,
   food_package: Package,

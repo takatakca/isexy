@@ -71,9 +71,8 @@ serve(async (req) => {
   );
 
   // ---- Event log: acknowledge an event only once it was processed ----
-  // deno-lint-ignore no-explicit-any
-  const obj = event.data.object as any;
-  const sessionIdForLog = event.type.startsWith("checkout.") ? obj?.id ?? null : null;
+  const obj = event.data.object as unknown as Record<string, unknown>;
+  const sessionIdForLog = event.type.startsWith("checkout.") ? (typeof obj?.id === "string" ? obj.id : null) : null;
   const { data: seen, error: seenError } = await db
     .from("stripe_webhook_events")
     .select("id, processing_status, created_at")
@@ -127,11 +126,10 @@ serve(async (req) => {
     if (updateError) throw new Error("Unable to finalize Stripe webhook audit record");
   };
 
-  // deno-lint-ignore no-explicit-any
-  const rpc = async (fn: string, args: Record<string, unknown>): Promise<any> => {
+  const rpc = async (fn: string, args: Record<string, unknown>): Promise<{ success?: boolean; error?: string; already_fulfilled?: boolean } | null> => {
     const { data, error } = await db.rpc(fn, args);
     if (error) throw new Error(`${fn}: ${error.message}`);
-    return data;
+    return (data ?? null) as { success?: boolean; error?: string; already_fulfilled?: boolean } | null;
   };
 
   /** Metadata of the Stripe customer (its isexy_user_id tag), or null when the object has no customer. */

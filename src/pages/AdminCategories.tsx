@@ -112,8 +112,8 @@ const AdminCategories = () => {
       setEditingCategory(null);
       setFormData({ name: '', description: '', is_active: true });
       await fetchCategories();
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to save category');
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : 'Failed to save category');
     }
   };
 
@@ -139,8 +139,8 @@ const AdminCategories = () => {
       if (error) throw error;
       toast.success('Category deleted successfully');
       await fetchCategories();
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to delete category');
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : 'Failed to delete category');
     }
   };
 
@@ -154,8 +154,8 @@ const AdminCategories = () => {
       if (error) throw error;
       toast.success(`Category ${category.is_active ? 'disabled' : 'enabled'}`);
       await fetchCategories();
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to update category');
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : 'Failed to update category');
     }
   };
 

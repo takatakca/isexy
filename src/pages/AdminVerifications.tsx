@@ -86,7 +86,7 @@ export default function AdminVerifications() {
 
   const fetchVerifications = async () => {
     const { data, error } = await supabase
-      .from("cuban_verifications" as any)
+      .from("cuban_verifications" as never)
       .select(`
         *,
         profile:profiles!cuban_verifications_profile_id_fkey(first_name, city, country)
@@ -96,7 +96,7 @@ export default function AdminVerifications() {
     if (error) {
       console.error("Error fetching verifications:", error);
     } else {
-      setVerifications((data as any) || []);
+      setVerifications((data as unknown as Verification[]) || []);
     }
   };
 
@@ -138,12 +138,12 @@ export default function AdminVerifications() {
     setProcessing(true);
     try {
       const { error } = await supabase
-        .from("cuban_verifications" as any)
+        .from("cuban_verifications" as never)
         .update({
           verification_status: "approved",
           verified_at: new Date().toISOString(),
           carnet_verified: true,
-        } as any)
+        } as never)
         .eq("id", verification.id);
 
       if (error) throw error;
@@ -159,8 +159,8 @@ export default function AdminVerifications() {
       await notifySavedDecision(verification.id);
       await fetchVerifications();
       setSelectedVerification(null);
-    } catch (error: any) {
-      toast.error(error.message || "Failed to approve");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Failed to approve");
     }
     setProcessing(false);
   };
@@ -174,11 +174,11 @@ export default function AdminVerifications() {
     setProcessing(true);
     try {
       const { error } = await supabase
-        .from("cuban_verifications" as any)
+        .from("cuban_verifications" as never)
         .update({
           verification_status: "rejected",
           rejection_reason: rejectionReason,
-        } as any)
+        } as never)
         .eq("id", verification.id);
 
       if (error) throw error;
@@ -188,8 +188,8 @@ export default function AdminVerifications() {
       await fetchVerifications();
       setSelectedVerification(null);
       setRejectionReason("");
-    } catch (error: any) {
-      toast.error(error.message || "Failed to reject");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Failed to reject");
     }
     setProcessing(false);
   };
@@ -275,7 +275,7 @@ export default function AdminVerifications() {
         </div>
 
         {/* Filter Tabs */}
-        <Tabs value={filter} onValueChange={(v) => setFilter(v as any)}>
+        <Tabs value={filter} onValueChange={(v) => setFilter(v as "pending" | "approved" | "rejected" | "all")}>
           <TabsList className="w-full">
             <TabsTrigger value="pending" className="flex-1">Pending</TabsTrigger>
             <TabsTrigger value="approved" className="flex-1">Approved</TabsTrigger>
