@@ -360,7 +360,7 @@ list: trust.md › Left.
 | `ISEXY_APP_URL` | links in emails/pushes, Stripe return URLs | set it: HTTPS, no credentials (`_shared/app-url.ts` refuses others); default `https://isexy.ca` |
 | `ISEXY_ANTHROPIC_API_KEY` | chat translation, assistant | |
 | `ISEXY_STRIPE_SECRET_KEY`, `ISEXY_STRIPE_WEBHOOK_SECRET` | payments | live key (owner rule: LIVE only); without both the pages say "Payments are not open yet" |
-| `ISEXY_STRIPE_PRICE_{PLUS,GOLD,PLATINUM}_{WEEK,MONTH,SIX_MONTHS}` | plans | optional since 2026-12-31: `_shared/plan-prices.ts` creates the 9 CAD prices on the first sale |
+| `ISEXY_STRIPE_PRICE_{PLUS,GOLD,PLATINUM}_{WEEK,MONTH,SIX_MONTHS}` | plans | optional since 2026-12-31: the 9 live CAD prices are listed in `_shared/plan-prices.ts` |
 | `ISEXY_STRIPE_PRICE_CHAT_1MO` | chat subscription | recurring CAD price; without it "not available yet" |
 | `ISEXY_STRIPE_COUPON_FIRST_WEEK` | first-week offer | optional 50 % "once" coupon; no page offers it since the main merge (Left #18) |
 | `ISEXY_PAYMENTS_LIVE_ENABLED` | payments | `true` opens the sales: set it last |

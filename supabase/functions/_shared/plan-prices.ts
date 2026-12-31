@@ -1,70 +1,49 @@
-// Plus / Gold / Platinum prices in CAD cents, the same as the Premium page
-// (src/lib/subscriptionTiers.ts; checked by scripts/isexy/test/plan-prices.test.ts).
-// The Stripe product and price are created on the first sale and found again
-// by their fixed product id and lookup key, so nobody copies price ids by hand.
-// ISEXY_STRIPE_PRICE_<TIER>_<DURATION>, when set, still wins.
+// The live Stripe prices of Plus / Gold / Platinum (account TAKATAK.CA, CAD),
+// checked in Stripe on 2026-12-31. A price id is public, not a secret.
+// ISEXY_STRIPE_PRICE_<TIER>_<DURATION>, when set, wins over this list.
+// Amounts are those of the Premium page (scripts/isexy/test/plan-prices.test.ts).
+// To change an amount: create a new Stripe price, then edit both files.
+import { isexyEnv } from "./env.ts";
 
 export const PLAN_TIERS = ["plus", "gold", "platinum"] as const;
 export const PLAN_DURATIONS = ["week", "month", "six_months"] as const;
 export type PlanTier = typeof PLAN_TIERS[number];
 export type PlanDuration = typeof PLAN_DURATIONS[number];
 
-export const PLAN_AMOUNTS: Record<PlanTier, Record<PlanDuration, number>> = {
-  plus: { week: 999, month: 2649, six_months: 7999 },
-  gold: { week: 1499, month: 3999, six_months: 11999 },
-  platinum: { week: 2399, month: 6399, six_months: 19199 },
+export const PLANS: Record<PlanTier, Record<PlanDuration, { price: string; cents: number }>> = {
+  plus: {
+    week: { price: "price_1TTyfQDTp0s6enQIN5wiimqJ", cents: 999 },
+    month: { price: "price_1TTyfRDTp0s6enQIdpX4NaeW", cents: 2649 },
+    six_months: { price: "price_1TTyfTDTp0s6enQIa44WJCsQ", cents: 7999 },
+  },
+  gold: {
+    week: { price: "price_1TTyfUDTp0s6enQIuntJuUWz", cents: 1499 },
+    month: { price: "price_1TTyfVDTp0s6enQIdHH89EZX", cents: 3999 },
+    six_months: { price: "price_1TTyfWDTp0s6enQId9fevArM", cents: 11999 },
+  },
+  platinum: {
+    week: { price: "price_1TTyfXDTp0s6enQILal0yxgb", cents: 2399 },
+    month: { price: "price_1TTyfYDTp0s6enQIkTqRRpoX", cents: 6399 },
+    six_months: { price: "price_1TTyfZDTp0s6enQIcjYHwV7V", cents: 19199 },
+  },
 };
 
-const NAMES: Record<PlanTier, string> = { plus: "ISEXY Plus", gold: "ISEXY Gold", platinum: "ISEXY Platinum" };
-const RECURRING: Record<PlanDuration, { interval: "week" | "month"; interval_count: number }> = {
-  week: { interval: "week", interval_count: 1 },
-  month: { interval: "month", interval_count: 1 },
-  six_months: { interval: "month", interval_count: 6 },
-};
+export function planPriceId(tier: PlanTier, duration: PlanDuration): string {
+  return isexyEnv(`STRIPE_PRICE_${tier.toUpperCase()}_${duration.toUpperCase()}`) ?? PLANS[tier][duration].price;
+}
 
-// deno-lint-ignore no-explicit-any
-type StripeLike = any;
-
-/** The Stripe price id of a plan, created if this Stripe account has none yet. */
-export async function planPriceId(stripe: StripeLike, tier: PlanTier, duration: PlanDuration): Promise<string> {
-  const amount = PLAN_AMOUNTS[tier][duration];
-  const recurring = RECURRING[duration];
-  // The amount is part of the key: a new price in the catalog never reuses an old one.
-  const lookupKey = `isexy_${tier}_${duration}_cad_${amount}`;
-  const find = async (): Promise<string | null> => {
-    const { data } = await stripe.prices.list({ lookup_keys: [lookupKey], active: true, limit: 1 });
-    const price = data[0];
-    if (!price) return null;
-    if (price.unit_amount !== amount || price.currency !== "cad" ||
-        price.recurring?.interval !== recurring.interval || price.recurring?.interval_count !== recurring.interval_count) {
-      throw new Error(`Stripe price ${lookupKey} does not match the ISEXY catalog`);
-    }
-    return price.id;
-  };
-
-  const existing = await find();
-  if (existing) return existing;
-
-  const product = `isexy_${tier}`;
-  try {
-    await stripe.products.create({ id: product, name: NAMES[tier], metadata: { app: "isexy", tier } });
-  } catch (error) {
-    if ((error as { code?: string })?.code !== "resource_already_exists") throw error;
+/**
+ * The plan a subscription is billed for now. A member who changes plan in
+ * Stripe's billing page keeps the metadata of the first checkout, so the
+ * price decides; null when it is not a plan price.
+ */
+export function billedTier(
+  sub: { items?: { data?: { price?: { id?: string } | null }[] } } | null | undefined,
+): PlanTier | null {
+  const price = sub?.items?.data?.[0]?.price?.id;
+  if (!price) return null;
+  for (const tier of PLAN_TIERS) {
+    if (PLAN_DURATIONS.some((duration) => planPriceId(tier, duration) === price)) return tier;
   }
-  try {
-    const created = await stripe.prices.create({
-      product,
-      currency: "cad",
-      unit_amount: amount,
-      recurring,
-      lookup_key: lookupKey,
-      metadata: { app: "isexy", tier, duration },
-    });
-    return created.id;
-  } catch (error) {
-    // Two first buyers at once: the lookup key is unique, use the other one's price.
-    const other = await find();
-    if (other) return other;
-    throw error;
-  }
+  return null;
 }

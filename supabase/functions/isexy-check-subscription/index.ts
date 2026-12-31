@@ -5,6 +5,7 @@ import { isexyEnv } from "../_shared/env.ts";
 import { findStripeCustomerId } from "../_shared/stripe-customer.ts";
 import { corsHeaders, json, signedInMember, subscriptionPeriod } from "../_shared/payments.ts";
 import { checkoutOwnerId } from "../_shared/stripe-identity.ts";
+import { billedTier } from "../_shared/plan-prices.ts";
 
 // "Restore purchases" and My Subscription: reads the member's Stripe
 // subscriptions and applies them to the database the same way the webhook
@@ -76,7 +77,7 @@ serve(async (req) => {
             restored++;
             continue;
           }
-          const tier = VALID_TIERS.includes(meta.tier) ? meta.tier : null;
+          const tier = billedTier(sub) ?? (VALID_TIERS.includes(meta.tier) ? meta.tier : null);
           if (!tier) continue;
           const { error } = await db.rpc("apply_stripe_subscription", {
             p_profile_id: member.id, p_customer_id: customerId, p_subscription_id: sub.id, p_tier: tier,

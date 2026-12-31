@@ -97,7 +97,7 @@ jobs:
         run: deno test scripts/isexy/test/checkout-metadata.test.ts
 
       - name: Stripe checkout identity isolation tests
-        run: deno test --allow-read scripts/isexy/test/stripe-identity.test.ts scripts/isexy/test/plan-prices.test.ts
+        run: deno test --allow-read --allow-env scripts/isexy/test/stripe-identity.test.ts scripts/isexy/test/plan-prices.test.ts
 
       - name: Ticket email permission assertions
         run: deno test scripts/isexy/test/ticket-confirmation-auth.test.ts

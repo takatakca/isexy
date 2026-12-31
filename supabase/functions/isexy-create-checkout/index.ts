@@ -66,9 +66,6 @@ serve(async (req) => {
     const stripe = new Stripe(isexyEnv("STRIPE_SECRET_KEY") ?? "", { apiVersion: "2025-08-27.basil" });
     const customerId = await ensureStripeCustomerId(stripe, member);
 
-    const priceId = isexyEnv(`STRIPE_PRICE_${tier.toUpperCase()}_${duration.toUpperCase()}`) ??
-      await planPriceId(stripe, tier, duration);
-
     const metadata: Record<string, string> = {
       app: "isexy",
       purchase_type: "subscription",
@@ -80,7 +77,7 @@ serve(async (req) => {
 
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
-      line_items: [{ price: priceId, quantity: 1 }],
+      line_items: [{ price: planPriceId(tier, duration), quantity: 1 }],
       mode: "subscription",
       metadata,
       subscription_data: { metadata },

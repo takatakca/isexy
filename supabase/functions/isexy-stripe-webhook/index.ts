@@ -4,6 +4,7 @@ import { createClient } from "../_shared/supabase.ts";
 import { isexyEnv } from "../_shared/env.ts";
 import { subscriptionPeriod } from "../_shared/payments.ts";
 import { checkoutOwnerId, isIsexyObject } from "../_shared/stripe-identity.ts";
+import { billedTier } from "../_shared/plan-prices.ts";
 
 // Stripe -> ISEXY. Every balance and plan change happens in one SQL function
 // (isexy.fulfill_stripe_payment, apply_stripe_subscription,
@@ -231,7 +232,7 @@ serve(async (req) => {
       p_profile_id: profileId,
       p_customer_id: typeof sub.customer === "string" ? sub.customer : sub.customer?.id ?? null,
       p_subscription_id: sub.id,
-      p_tier: tierOf(meta),
+      p_tier: billedTier(sub) ?? tierOf(meta),
       p_status: sub.status,
       p_period_start: period.start,
       p_period_end: period.end,
