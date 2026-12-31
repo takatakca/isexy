@@ -103,3 +103,7 @@ Dernière revue : 2026-10-14.
 - **LIVE exclusivement** : aucune transaction en environnement test ou achat réel, remboursement, email, SMS, appel ou autre envoi externe sans un « oui » explicite de Matt **pour chaque item**. Un GET public de diagnostic ne constitue pas une action commerciale ni un contact avec un utilisateur.
 - **Exactitude du déploiement** : Render `live` ne prouve pas `isexy.ca`; une CI de smoke doit échouer si le SHA public n'est pas celui attendu, même pour un commit documentaire. Les diagnostics doivent distinguer Render, Coolify et PostgREST sans masquer un échec.
 - **Migration gelée** : toute décision de bascule Supabase PostgreSQL → PostgreSQL Coolify nécessite l'architecture approuvée; aucune base, rotation Stripe, écriture dans `public/auth`, ou réexécution de 0001–0016 sur simple hypothèse.
+
+## 2026-12-31 — Chat après un match
+
+- **Le chat reste payant** (Premium ou déblocage), même avant l'ouverture des paiements. Décision de Matt. Conséquence : ouvrir les paiements Stripe est le préalable pour que deux membres puissent se parler.
