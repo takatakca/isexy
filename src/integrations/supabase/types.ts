@@ -1719,6 +1719,9 @@ export type Database = {
       }
       messages: {
         Row: {
+          attachment_path: string | null
+          attachment_seconds: number | null
+          attachment_type: string | null
           content: string
           created_at: string
           id: string
@@ -1733,6 +1736,9 @@ export type Database = {
           is_read?: boolean | null
           match_id: string
           sender_id: string
+          attachment_path?: string | null
+          attachment_seconds?: number | null
+          attachment_type?: string | null
         }
         Update: {
           content?: string
@@ -3422,6 +3428,7 @@ export type Database = {
         Args: { p_match_id: string }
         Returns: Json
       }
+      mark_likes_seen: { Args: Record<PropertyKey, never>; Returns: undefined }
       mark_messages_read: {
         Args: { p_match_id: string }
         Returns: number

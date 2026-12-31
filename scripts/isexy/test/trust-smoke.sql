@@ -39,6 +39,8 @@ INSERT INTO isexy.user_roles (user_id, role) VALUES
 INSERT INTO isexy.matches (id, profile1_id, profile2_id, is_active) VALUES
  ('eeeeeeee-0000-0000-0000-000000000001', 'dddddddd-0000-0000-0000-00000000000a', 'dddddddd-0000-0000-0000-00000000000b', true),
  ('eeeeeeee-0000-0000-0000-000000000002', 'dddddddd-0000-0000-0000-00000000000a', 'dddddddd-0000-0000-0000-00000000000f', true);
+INSERT INTO isexy.conversation_unlocks (match_id, unlocked_by, unlock_type)
+SELECT id, unnest(ARRAY[profile1_id, profile2_id]), 'chat' FROM isexy.matches WHERE id::text LIKE 'eeeeeeee-%';
 
 CREATE OR REPLACE FUNCTION pg_temp.as_user(p_uid text) RETURNS void LANGUAGE sql AS $$
   SELECT set_config('request.jwt.claim.sub', p_uid, false),

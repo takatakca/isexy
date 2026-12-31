@@ -12,6 +12,7 @@ import {
   canSeeWhoLiked,
   fetchLikesReceived,
   LikesUnavailableError,
+  markLikesSeen,
   performSwipe,
   type ReceivedLike,
   type SwipeAction,
@@ -52,6 +53,7 @@ export function LikesReceivedGrid() {
       setLikers((prev) => (mode === "first" ? rows : [...prev, ...rows]));
       setHasMore(rows.length === PAGE);
       setError(null);
+      if (mode === "first") void markLikesSeen();
     } catch (e) {
       console.error("Error fetching likes:", e);
       if (mode === "first") setError(e instanceof LikesUnavailableError ? "unavailable" : "error");

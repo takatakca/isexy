@@ -82,6 +82,8 @@ INSERT INTO isexy.profiles (user_id, first_name, birth_date, gender, interested_
 INSERT INTO isexy.user_roles (user_id, role) VALUES ('5ec00000-0000-4000-8000-00000000000d', 'moderator');
 INSERT INTO isexy.matches (id, profile1_id, profile2_id, is_active)
 VALUES ('5ec0a000-0000-4000-8000-000000000001', '5ec00000-0000-4000-8000-00000000000a', '5ec00000-0000-4000-8000-00000000000b', true);
+INSERT INTO isexy.conversation_unlocks (match_id, unlocked_by, unlock_type)
+SELECT id, unnest(ARRAY[profile1_id, profile2_id]), 'chat' FROM isexy.matches WHERE id = '5ec0a000-0000-4000-8000-000000000001';
 INSERT INTO isexy.messages (id, match_id, sender_id, content) VALUES
  ('5ec0b000-0000-4000-8000-000000000001', '5ec0a000-0000-4000-8000-000000000001', '5ec00000-0000-4000-8000-00000000000b', 'hi Ava');
 INSERT INTO isexy.user_credits (profile_id, credits, video_minutes) VALUES ('5ec00000-0000-4000-8000-00000000000a', 5, 5);

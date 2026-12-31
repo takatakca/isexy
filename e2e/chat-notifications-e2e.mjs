@@ -62,7 +62,8 @@ await ctx.route("**/*.supabase.co/**", async (route) => {
   if (url.includes("/rest/v1/profiles") && url.includes("user_id=eq")) return json({ id: ME, user_id: USER, first_name: "Alex", birth_date: "1995-01-01", gender: "man", interested_in: ["women"], bio: "Montréal", is_premium: false, country: "Canada", is_active: true });
   if (url.includes("/rest/v1/profiles") && url.includes("id=in.")) return rows([{ id: ME, first_name: "Alex", birth_date: "1995-01-01", city: "Montréal" }, { id: BEA, first_name: "Bea", birth_date: "1996-05-01", city: "Laval" }, { id: HANA, first_name: "Hana", birth_date: "1994-02-01", city: "Québec" }]);
   if (url.includes("/rpc/get_my_conversations")) return json(inbox);
-  if (url.includes("/rpc/get_my_badge_counts")) return json([{ unread_messages: 3, new_likes: 4 }]);
+  if (url.includes("/rpc/get_my_badge_counts")) return json([{ unread_messages: 3, new_likes: calls.likesSeen ? 0 : 4 }]);
+  if (url.includes("/rpc/mark_likes_seen")) { calls.likesSeen = (calls.likesSeen ?? 0) + 1; return json(null); }
   if (url.includes("/rest/v1/missed_calls") && m === "GET") return rows([{ id: "mc1", match_id: M1, caller_id: BEA, created_at: iso(5), caller: { first_name: "Bea" }, call: { call_type: "phone" } }]);
   if (url.includes("/rest/v1/push_subscriptions")) { calls.pushSubs.push({ method: m, url, body: body() }); return json(null, 201); }
   if (url.includes("/rest/v1/user_preferences")) {
@@ -174,12 +175,18 @@ await page.waitForTimeout(600);
 check("group message sent and shown", calls.groupInserts.length === 1 && calls.groupInserts[0].sender_id === ME && await page.getByText("Count me in").isVisible());
 await page.screenshot({ path: `${out}/n7-group-chat.png` });
 
-// 7. Matches list opens unlocked chats directly
+// 7. Opening Likes marks them as seen: the badge clears without a reload
+await page.goto(base + "/likes", { waitUntil: "networkidle" });
+await page.waitForTimeout(1500);
+check("Likes page marks likes as seen", calls.likesSeen === 1, String(calls.likesSeen));
+check("Likes badge cleared", (await page.getByRole("link", { name: /^Likes, / }).count()) === 0);
+
+// 8. Old matches list address goes to the inbox; unlocked chats open directly
 await page.goto(base + "/matches-list", { waitUntil: "networkidle" });
 await page.waitForTimeout(500);
-await page.screenshot({ path: `${out}/n8-matches-list.png` });
+check("/matches-list redirects to the inbox", page.url().endsWith("/matches"), page.url());
 const opened = page.waitForURL(new RegExp(`/chat/${M1}`), { timeout: 3000 }).then(() => true, () => false);
-await page.getByRole("button", { name: /Bea, 30.*See you soon/ }).click();
+await page.getByText("See you soon").first().click();
 check("unlocked match opens the chat directly (no contact sheet)", await opened && (await page.getByRole("dialog", { name: "Contact Bea" }).count()) === 0, page.url());
 
 console.log(log.join("\n"));

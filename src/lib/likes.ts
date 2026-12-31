@@ -128,6 +128,15 @@ export async function fetchLikesReceived({ limit = 30, before }: { limit?: numbe
   return (data ?? []) as ReceivedLike[];
 }
 
+/** Fired after mark_likes_seen: the bottom-nav badge reloads. */
+export const LIKES_SEEN_EVENT = "isexy:likes-seen";
+
+/** The member opened their likes: the badge now counts only newer ones (0019). */
+export async function markLikesSeen(): Promise<void> {
+  const { error } = await supabase.rpc("mark_likes_seen");
+  if (!error) window.dispatchEvent(new Event(LIKES_SEEN_EVENT));
+}
+
 export type FirstImpressionResult =
   | { status: "ok"; remaining: number | null }
   | { status: "not_platinum" | "no_first_impressions" | "no_super_like" | "invalid_message" | "unavailable" | "error" };

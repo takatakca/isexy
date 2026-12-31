@@ -5,7 +5,7 @@ import { useLanguage } from "@/hooks/useLanguage";
 import { checkContent, reportViolation, checkUserBanStatus, type ModerationStatus } from "@/hooks/useContentModeration";
 import { fetchHiddenMemberIds } from "@/lib/blocks";
 import { supabase } from "@/integrations/supabase/client";
-import { ArrowLeft, Send, MoreVertical, Languages, Loader2, Video, Phone, Check, CheckCheck, Calendar, AlertTriangle, AlertCircle, Gift, Clock, ChevronDown, RefreshCw } from "lucide-react";
+import { ArrowLeft, Send, MoreVertical, Languages, Loader2, Video, Phone, Check, CheckCheck, Calendar, AlertTriangle, AlertCircle, Gift, Clock, ChevronDown, RefreshCw, ImagePlus, Mic } from "lucide-react";
 import { format, isToday, isYesterday } from "date-fns";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { TypingIndicator } from "@/components/TypingIndicator";
@@ -16,6 +16,9 @@ import { GiftModal } from "@/components/GiftModal";
 import { ContactMethodModal } from "@/components/ContactMethodModal";
 import { toast } from "sonner";
 import { track } from "@/lib/analytics";
+import { ChatAttachment } from "@/components/chat/ChatAttachment";
+import { AttachmentComposer } from "@/components/chat/AttachmentComposer";
+import { CHAT_MEDIA_BUCKET, MEDIA_LABEL, prepareChatImage, type ChatMedia, type ChatMediaType } from "@/lib/chatMedia";
 
 interface Message {
   id: string;
@@ -31,9 +34,13 @@ interface Message {
   pending?: boolean;
   /** Send failed: shown with Retry / Delete. */
   failed?: boolean;
+  attachment_path?: string | null;
+  attachment_type?: string | null;
+  attachment_seconds?: number | null;
+  /** My photo or recording, shown from this device until it is sent. */
+  localUrl?: string;
 }
 
-const MESSAGE_COLUMNS = "id, sender_id, content, is_read, created_at";
 /** Messages per history page (newest first, then "load older" while scrolling up). */
 const PAGE_SIZE = 50;
 /** On open, translate at most this many of the newest uncached messages. */
@@ -108,6 +115,8 @@ export default function Chat() {
   const [otherHere, setOtherHere] = useState(false);
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [showGiftModal, setShowGiftModal] = useState(false);
+  /** Photo to confirm, or the voice recorder, in place of the text box. */
+  const [composer, setComposer] = useState<{ type: "image"; media: ChatMedia } | { type: "audio" } | null>(null);
   const [isBanned, setIsBanned] = useState(false);
   /** Same rule as the inbox: chat needs premium or an unlock for this match. */
   const [locked, setLocked] = useState(false);
@@ -115,6 +124,9 @@ export default function Chat() {
   const [banMessage, setBanMessage] = useState("");
   const scrollerRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  /** Files of unsent messages, by temporary id (kept for Retry). */
+  const mediaRef = useRef(new Map<string, ChatMedia & { path?: string }>());
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const typingHideRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastTypingSentRef = useRef(0);
@@ -206,7 +218,7 @@ export default function Chat() {
 
   /** Cached translations first (one query), then the edge function for the rest, 4 at a time. */
   const translateBatch = useCallback(async (source: Message[], lang: string, limit?: number) => {
-    let todo = source.filter((m) => m.sender_id !== myId && !m.pending && !m.failed && m.translatedLang !== lang);
+    let todo = source.filter((m) => m.sender_id !== myId && !m.pending && !m.failed && !m.attachment_type && m.translatedLang !== lang);
     if (todo.length === 0) return;
 
     const { data: cached } = await supabase
@@ -336,7 +348,7 @@ export default function Chat() {
     setLoadError(false);
     const { data, error } = await supabase
       .from("messages")
-      .select(MESSAGE_COLUMNS)
+      .select("*")
       .eq("match_id", matchId)
       .order("created_at", { ascending: false })
       .limit(PAGE_SIZE + 1);
@@ -366,7 +378,7 @@ export default function Chat() {
     setLoadingOlder(true);
     const { data, error } = await supabase
       .from("messages")
-      .select(MESSAGE_COLUMNS)
+      .select("*")
       .eq("match_id", matchId)
       .lt("created_at", oldest.created_at)
       .order("created_at", { ascending: false })
@@ -412,6 +424,7 @@ export default function Chat() {
     if (!matchId || !myId) return;
     // A different conversation: start clean.
     setMessages([]);
+    setComposer(null);
     setLoading(true);
     prevCountRef.current = 0;
     prevLastIdRef.current = undefined;
@@ -598,34 +611,72 @@ export default function Chat() {
       .catch(() => undefined);
   };
 
+  /** Forget the local file of a message that was sent or given up. */
+  const releaseMedia = (tempId: string) => {
+    const media = mediaRef.current.get(tempId);
+    if (!media) return;
+    mediaRef.current.delete(tempId);
+    URL.revokeObjectURL(media.url);
+  };
+
+  const dropMessage = (tempId: string) => {
+    setMessages((prev) => prev.filter((m) => m.id !== tempId));
+    releaseMedia(tempId);
+  };
+
   /** Insert one message (new or retried). On failure the bubble stays with Retry. */
   const deliver = async (tempId: string, content: string) => {
     if (!myId || !matchId) return;
     setMessages((prev) => prev.map((m) => (m.id === tempId ? { ...m, pending: true, failed: false } : m)));
 
+    const media = mediaRef.current.get(tempId);
+    if (media && !media.path) {
+      const path = `${matchId}/${myId}/${crypto.randomUUID()}.${media.ext}`;
+      const { error: uploadError } = await supabase.storage
+        .from(CHAT_MEDIA_BUCKET)
+        .upload(path, media.blob, { contentType: media.mime });
+      if (uploadError) {
+        console.error("Chat upload failed:", uploadError);
+        if (/bucket not found/i.test(uploadError.message)) {
+          dropMessage(tempId);
+          toast.error("Photos and voice messages aren't available yet.");
+        } else {
+          setMessages((prev) => prev.map((m) => (m.id === tempId ? { ...m, pending: false, failed: true } : m)));
+        }
+        return;
+      }
+      media.path = path;
+    }
+
     const { data: inserted, error } = await supabase
       .from("messages")
-      .insert({ match_id: matchId, sender_id: myId, content })
-      .select(MESSAGE_COLUMNS)
+      .insert({
+        match_id: matchId, sender_id: myId, content,
+        ...(media ? { attachment_path: media.path, attachment_type: media.type, attachment_seconds: media.seconds ?? null } : {}),
+      })
+      .select("*")
       .single();
 
     if (error || !inserted) {
       console.error("Error sending message:", error);
       const text = error?.message ?? "";
       if (text.includes("restricted")) {
-        setMessages((prev) => prev.filter((m) => m.id !== tempId));
+        dropMessage(tempId);
         void checkBanStatus();
         toast.error("Messaging is paused on your account.");
+      } else if (text.includes("chat_locked")) {
+        dropMessage(tempId);
+        setLocked(true);
       } else if (text.includes("photo_verified_only")) {
-        setMessages((prev) => prev.filter((m) => m.id !== tempId));
+        dropMessage(tempId);
         toast.error(`${otherProfile?.first_name ?? "This member"} only receives messages from Photo Verified members.`, {
           action: { label: "Get verified", onClick: () => navigate("/photo-verification") },
         });
       } else if (text.includes("blocked")) {
-        setMessages((prev) => prev.filter((m) => m.id !== tempId));
+        dropMessage(tempId);
         toast.error("You can't message this member.");
       } else if (text.includes("no longer active") || text.includes("not part") || text.includes("Match not found")) {
-        setMessages((prev) => prev.filter((m) => m.id !== tempId));
+        dropMessage(tempId);
         toast.error("This conversation is no longer available.");
         navigate("/matches");
       } else {
@@ -642,6 +693,7 @@ export default function Chat() {
       next[idx] = inserted as Message;
       return next;
     });
+    releaseMedia(tempId);
     track("message_sent", { surface: "chat" });
     notifyOther(content);
   };
@@ -683,8 +735,36 @@ export default function Chat() {
     void deliver(message.id, message.content);
   };
 
-  const discardFailed = (id: string) => {
-    setMessages((prev) => prev.filter((m) => m.id !== id));
+  const sendMedia = async (media: ChatMedia) => {
+    setComposer(null);
+    if (!myId || !matchId || isBanned || locked) {
+      URL.revokeObjectURL(media.url);
+      return;
+    }
+    const tempId = `pending-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    mediaRef.current.set(tempId, media);
+    const content = MEDIA_LABEL[media.type];
+    setMessages((prev) => [...prev, {
+      id: tempId, content, sender_id: myId, created_at: new Date().toISOString(), is_read: false, pending: true,
+      attachment_type: media.type, attachment_seconds: media.seconds ?? null, localUrl: media.url,
+    }]);
+    await deliver(tempId, content);
+  };
+
+  const handlePhotoPicked = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // the same photo can be picked again
+    if (!file) return;
+    try {
+      setComposer({ type: "image", media: await prepareChatImage(file) });
+    } catch {
+      toast.error("This photo can't be opened here. Try a JPEG or PNG.");
+    }
+  };
+
+  const closeComposer = () => {
+    if (composer?.type === "image") URL.revokeObjectURL(composer.media.url);
+    setComposer(null);
   };
 
   // Back online: resend anything that failed.
@@ -905,7 +985,17 @@ export default function Chat() {
                           : "bg-muted text-foreground rounded-bl-md"
                       }`}
                     >
-                      <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.content}</p>
+                      {message.attachment_type ? (
+                        <ChatAttachment
+                          type={message.attachment_type as ChatMediaType}
+                          path={message.attachment_path}
+                          localUrl={message.localUrl}
+                          mine={isMe}
+                          senderName={otherProfile?.first_name ?? "This member"}
+                        />
+                      ) : (
+                        <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message.content}</p>
+                      )}
 
                       {message.isTranslating && (
                         <div className="flex items-center gap-1 mt-2 pt-2 border-t border-foreground/10">
@@ -936,7 +1026,7 @@ export default function Chat() {
                       <button onClick={() => retrySend(message)} className="font-semibold text-primary hover:underline">
                         Retry
                       </button>
-                      <button onClick={() => discardFailed(message.id)} className="text-muted-foreground hover:text-foreground">
+                      <button onClick={() => dropMessage(message.id)} className="text-muted-foreground hover:text-foreground">
                         Delete
                       </button>
                     </div>
@@ -978,7 +1068,23 @@ export default function Chat() {
 
       {/* Input */}
       <footer className="shrink-0 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-border/60 bg-background/90 backdrop-blur-xl">
+        {composer ? (
+          <AttachmentComposer
+            photo={composer.type === "image" ? composer.media : undefined}
+            onSend={(media) => void sendMedia(media)}
+            onClose={closeComposer}
+          />
+        ) : (
         <div className="flex items-end gap-2">
+          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => void handlePhotoPicked(e)} aria-label="Choose a photo" />
+          <button
+            onClick={() => fileRef.current?.click()}
+            disabled={isBanned || locked}
+            className="w-10 h-12 shrink-0 flex items-center justify-center text-muted-foreground hover:text-primary disabled:opacity-40"
+            aria-label="Send a photo"
+          >
+            <ImagePlus className="w-6 h-6" />
+          </button>
           <textarea
             ref={inputRef}
             rows={1}
@@ -990,17 +1096,29 @@ export default function Chat() {
             aria-label="Message"
             placeholder={isBanned ? "Messaging restricted…" : `Message ${otherProfile?.first_name ?? ""}…`}
             disabled={isBanned || locked}
-            className="flex-1 resize-none max-h-32 px-5 py-3 bg-muted/60 border border-border/60 rounded-3xl outline-none focus:ring-2 focus:ring-primary focus:border-primary text-foreground placeholder:text-muted-foreground disabled:opacity-50 transition-all leading-6"
+            className="flex-1 min-w-0 resize-none max-h-32 px-5 py-3 bg-muted/60 border border-border/60 rounded-3xl outline-none focus:ring-2 focus:ring-primary focus:border-primary text-foreground placeholder:text-muted-foreground disabled:opacity-50 transition-all leading-6"
           />
+          {newMessage.trim() ? (
           <button
             onClick={() => void handleSend()}
-            disabled={!newMessage.trim() || isBanned || locked}
+            disabled={isBanned || locked}
             className="w-12 h-12 shrink-0 flex items-center justify-center bg-gradient-to-br from-primary to-secondary text-primary-foreground rounded-full shadow-lg shadow-primary/30 disabled:opacity-40 disabled:shadow-none enabled:active:scale-95 transition-all"
             aria-label="Send message"
           >
             <Send className="w-5 h-5" />
           </button>
+          ) : (
+          <button
+            onClick={() => setComposer({ type: "audio" })}
+            disabled={isBanned || locked}
+            className="w-12 h-12 shrink-0 flex items-center justify-center bg-gradient-to-br from-primary to-secondary text-primary-foreground rounded-full shadow-lg shadow-primary/30 disabled:opacity-40 disabled:shadow-none enabled:active:scale-95 transition-all"
+            aria-label="Record a voice message"
+          >
+            <Mic className="w-5 h-5" />
+          </button>
+          )}
         </div>
+        )}
         <p className="text-[10px] text-muted-foreground text-center mt-2">
           Your phone number stays private. Be kind. Report anything off.
         </p>

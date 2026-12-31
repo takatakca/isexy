@@ -33,7 +33,6 @@ const Terms = lazy(() => import("./pages/Terms"));
 const LoveStories = lazy(() => import("./pages/LoveStories"));
 const About = lazy(() => import("./pages/About"));
 const News = lazy(() => import("./pages/News"));
-const Matches = lazy(() => import("./pages/Matches"));
 const Interests = lazy(() => import("./pages/Interests"));
 const BlockContacts = lazy(() => import("./pages/BlockContacts"));
 const DarkMode = lazy(() => import("./pages/DarkMode"));
@@ -143,13 +142,18 @@ function PageLoader() {
   );
 }
 
+/** Toasts stay above the bottom nav and form buttons; on Discover they go to the top, clear of the swipe buttons. */
+function AppToaster() {
+  const onDeck = useLocation().pathname === "/discover";
+  return <Sonner position={onDeck ? "top-center" : "bottom-right"} mobileOffset={{ top: 72, bottom: 96 }} />;
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <Toaster />
-      {/* Phones: keep toasts above the bottom nav and bottom form buttons instead of covering them. */}
-      <Sonner mobileOffset={{ bottom: 96 }} />
       <BrowserRouter>
+        <AppToaster />
         <AuthProvider>
           <LanguageProvider>
             <StreakProvider>
@@ -196,7 +200,7 @@ const App = () => (
               <Route path="/love-stories" element={<Navigate to="/community-stories" replace />} />
               <Route path="/about" element={<About />} />
               <Route path="/news" element={<News />} />
-              <Route path="/matches-list" element={<ProtectedRoute><Matches /></ProtectedRoute>} />
+              <Route path="/matches-list" element={<Navigate to="/matches" replace />} />
               <Route path="/interests" element={<ProtectedRoute><Interests /></ProtectedRoute>} />
               <Route path="/block-contacts" element={<ProtectedRoute><BlockContacts /></ProtectedRoute>} />
               <Route path="/dark-mode" element={<DarkMode />} />

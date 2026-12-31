@@ -55,6 +55,8 @@ SELECT pg_temp.is('no maximum saved: no distance filter', pg_temp.deck(), '236')
 INSERT INTO isexy.matches (id, profile1_id, profile2_id, is_active)
 SELECT 'd15c0000-0000-0000-0000-0000000000aa', least(a.id, b.id), greatest(a.id, b.id), true
 FROM isexy.profiles a, isexy.profiles b WHERE a.first_name = 'Disc1' AND b.first_name = 'Disc2';
+INSERT INTO isexy.conversation_unlocks (match_id, unlocked_by, unlock_type)
+SELECT id, unnest(ARRAY[profile1_id, profile2_id]), 'chat' FROM isexy.matches WHERE id = 'd15c0000-0000-0000-0000-0000000000aa';
 CREATE FUNCTION pg_temp.seen() RETURNS text LANGUAGE sql AS $$
   SELECT coalesce(round(extract(epoch FROM now() - last_active_at) / 60)::text, 'hidden') FROM isexy.get_my_conversations() $$;
 UPDATE isexy.profiles SET last_active_at = now() - interval '1 minute' WHERE first_name = 'Disc2';

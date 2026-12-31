@@ -8,6 +8,10 @@ import { readFileSync, mkdirSync } from "node:fs";
 const [, , base = "http://127.0.0.1:4303", out = "./shots", pngPath = "public/og-image.png"] = process.argv;
 mkdirSync(out, { recursive: true });
 const png = readFileSync(pngPath);
+const wav = Buffer.alloc(44 + 16000); // half a second of silence, 16 kHz mono
+wav.write("RIFF"); wav.writeUInt32LE(36 + 16000, 4); wav.write("WAVEfmt ", 8);
+wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(16000, 24); wav.writeUInt32LE(32000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34);
+wav.write("data", 36); wav.writeUInt32LE(16000, 40);
 const USER = "00000000-0000-4000-8000-00000000000a", ME = USER; // profiles.id = user_id
 const BEA = "00000000-0000-4000-8000-000000000100", HANA = "00000000-0000-4000-8000-000000000101";
 const M1 = "11111111-0000-4000-8000-000000000001", M2 = "11111111-0000-4000-8000-000000000002";
@@ -33,12 +37,14 @@ const inbox = [
 ];
 const cachedIds = new Set(history.slice(-6).filter((m) => m.sender_id === BEA).slice(0, 1).map((m) => m.id));
 
-const calls = { markRead: [], translate: [], push: [], email: [], inserts: [], olderPages: [], cacheReads: 0, badge: 0 };
+const calls = { markRead: [], translate: [], push: [], email: [], inserts: [], olderPages: [], cacheReads: 0, badge: 0, uploads: [], media: [] };
+let uploadMode = "ok"; // "missing" = bucket not created yet, "down" = server error
+let chatLocked = false;
 let failInsert = false;
 let verifiedOnly = false;
 let privacy = true; // the other member's "Send Read Receipts"; "missing" = RPC not deployed
 
-const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" });
+const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium", args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
 await ctx.addInitScript(([USER]) => {
   localStorage.setItem("sb-pcjfahhlozsseqqevimi-auth-token", JSON.stringify({ access_token: "h.eyJzdWIiOiIxIn0.s", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "r", user: { id: USER, aud: "authenticated", role: "authenticated", email: "t@isexy.ca", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" } }));
@@ -125,8 +131,10 @@ await ctx.route("**/*.supabase.co/**", async (route) => {
   }
   if (url.includes("/rest/v1/messages") && m === "POST") {
     const b = body(); calls.inserts.push(b.content);
+    if (b.attachment_path) calls.media.push(b);
     await new Promise((r) => setTimeout(r, 700));
     if (verifiedOnly) return json({ code: "42501", message: "photo_verified_only: this member only receives messages from Photo Verified members" }, 403);
+    if (chatLocked) return json({ code: "42501", message: "chat_locked: this conversation needs Premium or a chat unlock" }, 403);
     if (failInsert) return json({ message: "Failed to fetch", code: "500" }, 500);
     const row = { id: `srv-${calls.inserts.length}`, ...b, is_read: false, created_at: new Date().toISOString() };
     return json(row, 201);
@@ -136,6 +144,13 @@ await ctx.route("**/*.supabase.co/**", async (route) => {
   if (url.includes("/functions/v1/isexy-translate-message")) {
     const b = body(); calls.translate.push(b.messageId ?? b.text);
     return json({ translatedText: b.text.startsWith("Mensaje") ? b.text.replace("Mensaje número", "Message number").replace("de Bea", "from Bea") : b.text });
+  }
+  if (url.includes("/storage/v1/object/sign/")) return m === "POST" ? json({ signedURL: `/object/sign/isexy-chat-media/x.${url.split(".").pop()}?token=t` }) : route.fulfill(url.includes(".wav") ? { status: 200, contentType: "audio/wav", body: wav } : { status: 200, contentType: "image/png", body: png });
+  if (url.includes("/storage/v1/object/isexy-chat-media/")) {
+    calls.uploads.push(url.split("isexy-chat-media/")[1]);
+    if (uploadMode === "missing") return json({ statusCode: "404", error: "Bucket not found", message: "Bucket not found" }, 400);
+    if (uploadMode === "down") return json({ message: "Internal error" }, 500);
+    return json({ Key: "k", Id: "1" });
   }
   if (url.includes("/rest/v1/")) return json(m === "GET" ? [] : null);
   return json({});
@@ -279,6 +294,72 @@ privacy = "missing";
 await page.reload({ waitUntil: "networkidle" });
 await page.waitForTimeout(600);
 check("database without the RPC keeps Read ticks", (await page.getByLabel("Read", { exact: true }).count()) >= 1);
+
+// 7d. Photo: check it, send it, retry without a second upload
+const pick = () => page.getByLabel("Choose a photo").setInputFiles(pngPath);
+await pick();
+await page.getByAltText("Your photo").waitFor({ timeout: 5000 });
+await page.screenshot({ path: `${out}/09-photo-check.png` });
+await page.getByRole("button", { name: "Discard" }).click();
+check("discarded photo is not sent", calls.uploads.length === 0 && await page.getByLabel("Message", { exact: true }).isVisible());
+await pick();
+await page.getByRole("button", { name: "Send photo" }).click();
+await page.waitForTimeout(1300);
+check("photo uploaded to my folder of this match", new RegExp(`^${M1}/${ME}/[0-9a-f-]{36}\\.jpg$`).test(calls.uploads[0] ?? ""), calls.uploads[0]);
+check("photo message saved with its file", calls.media.length === 1 && calls.media[0].attachment_type === "image" && calls.media[0].attachment_path === calls.uploads[0] && calls.media[0].content.includes("Photo"));
+check("my photo is shown, not blurred", await page.getByAltText("Photo from you").last().isVisible());
+await page.screenshot({ path: `${out}/10-photo-sent.png` });
+failInsert = true;
+await pick();
+await page.getByRole("button", { name: "Send photo" }).click();
+await page.getByText("Not sent").waitFor({ timeout: 3000 });
+failInsert = false;
+const uploadsBefore = calls.uploads.length;
+await page.getByRole("button", { name: "Retry" }).click();
+await page.waitForTimeout(1100);
+check("photo retry reuses the upload", calls.uploads.length === uploadsBefore && (await page.getByText("Not sent").count()) === 0);
+uploadMode = "missing";
+await pick();
+await page.getByRole("button", { name: "Send photo" }).click();
+await page.getByText(/aren't available yet/).waitFor({ timeout: 3000 }).catch(() => undefined);
+check("database without the bucket says so", await page.getByText(/aren't available yet/).isVisible() && (await page.getByText("Not sent").count()) === 0);
+uploadMode = "ok";
+
+// 7e. Received photo: blurred until tapped, never translated
+const translatedBefore = calls.translate.length;
+rt.change(`chat-${M1}`, "INSERT", "messages", { id: "00000000-0000-4000-9000-900000000003", match_id: M1, sender_id: BEA, content: "📷 Photo", is_read: false, created_at: new Date().toISOString(), attachment_type: "image", attachment_path: `${M1}/${BEA}/p.jpg`, attachment_seconds: null });
+await page.getByRole("button", { name: "Show the photo from Bea" }).waitFor({ timeout: 3000 });
+await page.waitForTimeout(500);
+await page.screenshot({ path: `${out}/11-photo-received.png` });
+check("received photo is hidden first", await page.getByText("Tap to view").isVisible());
+check("photo label is not translated", calls.translate.length === translatedBefore);
+await page.getByRole("button", { name: "Show the photo from Bea" }).click();
+check("tap shows it", await page.getByAltText("Photo from Bea").isVisible());
+await page.getByRole("button", { name: "Open photo" }).last().click();
+check("second tap opens it full size", await page.getByRole("dialog", { name: "Photo" }).isVisible());
+await page.keyboard.press("Escape");
+
+// 7f. Voice message
+await page.getByRole("button", { name: "Record a voice message" }).click();
+await page.getByText(/Recording 0:0/).waitFor({ timeout: 5000 });
+await page.waitForTimeout(1500);
+await page.screenshot({ path: `${out}/12-recording.png` });
+await page.getByRole("button", { name: "Stop recording" }).click();
+await page.getByRole("button", { name: "Send voice message" }).waitFor({ timeout: 5000 });
+await page.getByRole("button", { name: "Send voice message" }).click();
+await page.waitForTimeout(1200);
+const voice = calls.media.at(-1);
+check("voice message sent as WAV with its length", voice.attachment_type === "audio" && voice.attachment_path.endsWith(".wav") && voice.attachment_seconds >= 1, JSON.stringify(voice));
+check("voice message has a player", await page.getByLabel("Voice message", { exact: true }).last().isVisible());
+await page.screenshot({ path: `${out}/13-voice-sent.png` });
+
+// 7g. The server says the chat is locked: contact sheet, no bubble to retry
+chatLocked = true;
+await page.getByLabel("Message", { exact: true }).fill("Locked by the server");
+await page.keyboard.press("Enter");
+await page.getByRole("dialog", { name: "Contact Bea" }).waitFor({ timeout: 3000 }).catch(() => undefined);
+check("server lock opens the contact sheet", await page.getByRole("dialog", { name: "Contact Bea" }).isVisible() && (await page.getByText("Locked by the server").count()) === 0);
+chatLocked = false;
 
 // 8. Direct link to a conversation that is not unlocked: same rule as the inbox
 await page.goto(base + `/chat/${M2}`, { waitUntil: "networkidle" });

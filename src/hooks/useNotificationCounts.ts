@@ -2,11 +2,12 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { fetchInbox } from "@/lib/inbox";
+import { LIKES_SEEN_EVENT } from "@/lib/likes";
 
 interface NotificationCounts {
   /** Unread messages, counted like the inbox (active matches, no blocks). */
   unreadMessages: number;
-  /** Likes received that the member has not answered yet. */
+  /** Likes received since the member last opened their likes, not answered yet. */
   newLikes: number;
 }
 
@@ -57,10 +58,12 @@ export function useNotificationCounts() {
       if (document.visibilityState === "visible") schedule();
     };
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener(LIKES_SEEN_EVENT, schedule);
 
     return () => {
       window.clearTimeout(timer.current);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener(LIKES_SEEN_EVENT, schedule);
       supabase.removeChannel(channel);
     };
   }, [profileId, fetchCounts]);

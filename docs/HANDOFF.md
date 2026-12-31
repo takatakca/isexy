@@ -68,9 +68,12 @@ migration). Merging it into this branch conflicts only in `WORKLOG.md`
 (checked with `git merge-tree`): do it before merging PR #2.
 
 **Update 2026-12-31** (read-only check of V1): `0001`-`0016` are applied;
-`0017_verification_notification_claims.sql` and
-`0018_discovery_and_privacy_settings.sql` are pending, so the dry run must list
-exactly these two ("Dry run OK: 2 migration(s)"). 0018 is additive and works
+`0017_verification_notification_claims.sql`,
+`0018_discovery_and_privacy_settings.sql` and
+`0019_chat_media_and_server_checks.sql` are pending, so the dry run must list
+exactly these three ("Dry run OK: 3 migration(s)"). 0019 adds chat photos and
+voice messages, and makes the server refuse messages in a chat that is neither
+Premium nor unlocked; the client works before and after it. 0018 is additive and works
 with the client already live; the new client also works before it (read ticks
 stay on, distance and Go Global are saved but not applied). The plan below is
 the history of the 0013-0016 release.
@@ -327,19 +330,19 @@ list: trust.md › Left.
 | 8 | Greetings and replies recorded before wf/calls are WebM/MP4: Twilio cannot play them (browse by phone reads name + headline) and Safari cannot play WebM | Owner: ask those members to re-record, or add a server-side transcode to WAV |
 | 9 | No e-mail when a match forms (the push is sent by `src/lib/likes.ts`, needs the VAPID keys of #4) | Send it from a DB webhook on `matches` INSERT (service role): the e-mail function accepts only `new_message` from members |
 | 10 | Distance, Go Global, "further away" and "out of range" work in code (0018) but not on V1 | Deploy 0018. People in range come first; members further away follow unless the member turned that off |
-| 11 | First Impression text is checked in the app only | Repeat the check in `set_first_impression` so a direct API call cannot skip it |
+| 11 | First Impression contact check now also runs in `set_first_impression` (0019), but not on V1 | Deploy 0019. The patterns are copied from `useContentModeration`: change both together |
 | 12 | Active Status, Send Read Receipts, Photo Verified Chat and the "who I'd like to see" filters work in code (0018) but not on V1 | Deploy 0018. Left: `profiles.last_active_at` and `messages.is_read` are still readable by a direct API call, so the first two are hidden in the app only |
 | 13 | Double Hangout half-built; group chats are never created | Pair deck + RPC writing `double_date_swipes`, creating `double_date_matches`, `group_chats` and 4 `group_chat_members` on a mutual like; or hide the entry |
-| 14 | No photos or voice messages in chat | `isexy-chat-media` bucket with match-member RLS, `messages.attachment_url/attachment_type`, upload + render in `Chat.tsx` |
+| 14 | Photos and voice messages in chat work in code (0019: private bucket `isexy-chat-media`, received photos blurred until tapped) but not on V1; the app says "not available yet" until then | Deploy 0019. Left: staff cannot open a reported photo from the admin pages (Supabase dashboard only), and files are not removed when an account is deleted |
 | 15 | The phone menu (IVR) speaks English only | Owner's French wording, then a language choice in `mainMenu` (`supabase/functions/_shared/twilio.ts`) with a fr-CA Polly voice (e.g. `Polly.Chantal`) |
 | 16 | The floating assistant button (`AIChatWidget`, right-4 bottom-20) covers the right end of sticky bottom bars on phones | Phone Line and buy pages are handled (`pb-40`/`pr-20`, `HIDDEN_ON`); check other pages with a sticky action bar the same way |
-| 17 | An error toast sits over the Discover action row for ~4 s (toasts are lifted 96 px above the nav) | Use `position="top-center"` on phones for `<Sonner>` in `App.tsx`, or a smaller offset on `/discover` |
+| 17 | Done 2026-12-31: toasts show at the top on `/discover` | - |
 | 18 | Main removed the Premium countdown (decision 19: no offer the payment server does not enforce); create-checkout still applies `ISEXY_STRIPE_COUPON_FIRST_WEEK` when asked with `promo: true`, but no page asks any more | Owner: show the first-week offer without a timer (the coupon is real in Stripe), or drop the coupon path; delete the dead `PromoOfferBanner.tsx` / `PromoCountdownBanner.tsx` |
 | 19 | Settings screens with no backend (Top Picks visibility, Q&A Events, Friends in Common, Introductions, Swipe Surge) | Owner keeps or removes them; if kept, a jsonb column in `user_preferences` replaces `useDeviceSetting` |
 | 20 | Undo is free on every plan and does not refund the like | Owner decision; if gated, check `entitlements_cache.unlimited_rewinds` before `deck.undo()` and refund through an RPC |
 | 21 | Web profile links need sign-in; direct `/web-profile/:id` links ignore Incognito/Discovery off | If the owner wants public links: `profiles.web_profile_enabled` + SECURITY DEFINER `get_web_profile(id)`; apply the privacy settings there |
-| 22 | `/matches-list` is linked from nowhere | Redirect it to `/matches` in `App.tsx`, or link it from Likes |
-| 23 | Likes badge counts every pending like, not "new since last visit" | `likes_seen_at` in `user_preferences`, filter in `get_my_badge_counts` |
+| 22 | Done 2026-12-31: `/matches-list` redirects to `/matches` | - |
+| 23 | Likes badge counts only likes since the last visit to Likes (0019), but not on V1 | Deploy 0019 |
 | 24 | Push categories with no sender (super likes, top picks, swipe surge, boost expiring, likes frequency) | Wire each when its feature emits an event, using the keys in `notification_settings.push` |
 | 25 | Email throttle is per function instance | Store `last_notified_at` per (match, recipient) |
 | 26 | English-only strings on every page touched in these passes (calls, Phone Line, rewards pages, payment notices too); UI text has no FR layer (`useLanguage` only sets the chat translation language) | Move them into the i18n mechanism the language owner picks (EN + Canadian FR) |
