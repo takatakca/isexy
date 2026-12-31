@@ -1,4 +1,4 @@
-import { checkoutOwnerId } from "../../../supabase/functions/_shared/stripe-identity.ts";
+import { checkoutOwnerId, isIsexyObject } from "../../../supabase/functions/_shared/stripe-identity.ts";
 
 const member = "2d66cdaa-d8d5-4488-82d9-28a9f92340f0";
 const another = "41db327f-a935-4027-b572-e66999776b4b";
@@ -24,4 +24,16 @@ Deno.test("rejects Stripe customer tagged to another ISEXY account", () => {
   try { checkoutOwnerId({ user_id: member }, { isexy_user_id: another }); }
   catch { rejected = true; }
   if (!rejected) throw new Error("Cross-member Stripe customer reuse accepted");
+});
+Deno.test("sales of other TAKATAK products on a shared Stripe account are not ISEXY's", () => {
+  if (isIsexyObject({ user_id: member, tier: "plus" }) || isIsexyObject({}) || isIsexyObject(null)) {
+    throw new Error("Foreign Stripe object accepted");
+  }
+  if (!isIsexyObject({ app: "isexy" })) throw new Error("ISEXY sale ignored");
+});
+Deno.test("every ISEXY checkout function tags its sales, or the webhook would ignore a paid one", async () => {
+  for (const [name, tags] of [["checkout", 1], ["credit-purchase", 1], ["minute-purchase", 2], ["one-time-payment", 1]] as const) {
+    const source = await Deno.readTextFile(new URL(`../../../supabase/functions/isexy-create-${name}/index.ts`, import.meta.url));
+    if (source.split('app: "isexy"').length - 1 !== tags) throw new Error(`isexy-create-${name} is missing its app tag`);
+  }
 });

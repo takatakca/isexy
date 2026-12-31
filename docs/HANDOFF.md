@@ -357,13 +357,14 @@ list: trust.md › Left.
 | `ISEXY_VAPID_SUBJECT` | push | optional, `mailto:` address or site URL |
 | `ISEXY_RESEND_API_KEY` | message / missed-call emails | |
 | `ISEXY_RESEND_FROM` | emails | optional, default `notifications@isexy.ca` (verify the domain in Resend) |
-| `ISEXY_APP_URL` | links in emails/pushes, Stripe return URLs | set it: HTTPS, no credentials (`_shared/app-url.ts` refuses others); Stripe return URLs default to `https://isexy.onrender.com`, emails to isexy.ca |
+| `ISEXY_APP_URL` | links in emails/pushes, Stripe return URLs | set it: HTTPS, no credentials (`_shared/app-url.ts` refuses others); default `https://isexy.ca` |
 | `ISEXY_ANTHROPIC_API_KEY` | chat translation, assistant | |
-| `ISEXY_STRIPE_SECRET_KEY`, `ISEXY_STRIPE_WEBHOOK_SECRET` | payments | test mode first; without both the pages say "Payments are not open yet" |
-| `ISEXY_STRIPE_PRICE_{PLUS,GOLD,PLATINUM}_{WEEK,MONTH,SIX_MONTHS}` | plans | 9 recurring prices in CAD |
+| `ISEXY_STRIPE_SECRET_KEY`, `ISEXY_STRIPE_WEBHOOK_SECRET` | payments | live key (owner rule: LIVE only); without both the pages say "Payments are not open yet" |
+| `ISEXY_STRIPE_PRICE_{PLUS,GOLD,PLATINUM}_{WEEK,MONTH,SIX_MONTHS}` | plans | optional since 2026-12-31: `_shared/plan-prices.ts` creates the 9 CAD prices on the first sale |
 | `ISEXY_STRIPE_PRICE_CHAT_1MO` | chat subscription | recurring CAD price; without it "not available yet" |
 | `ISEXY_STRIPE_COUPON_FIRST_WEEK` | first-week offer | optional 50 % "once" coupon; no page offers it since the main merge (Left #18) |
-| `ISEXY_PAYMENTS_LIVE_ENABLED` | payments | `true` only after the test purchases |
+| `ISEXY_PAYMENTS_LIVE_ENABLED` | payments | `true` opens the sales: set it last |
+| `ISEXY_CUBA_SALES_ENABLED` | donations, top-ups, food for Cuba | on hold: refused (503) unless `true` |
 | `ISEXY_TWILIO_ACCOUNT_SID`, `ISEXY_TWILIO_AUTH_TOKEN` | phone line by phone | `ISEXY_TWILIO_WEBHOOK_BASE` only behind a custom domain |
 | `ISEXY_CRON_SECRET` | `isexy-reset-allowances` | at least 16 characters; the same value as the GitHub Actions secret `ISEXY_CRON_SECRET` used by `.github/workflows/isexy-allowance-cron.yml` (daily POST with the anon JWT: the function keeps verify_jwt=true) |
 
@@ -372,11 +373,10 @@ list: trust.md › Left.
 skip themselves (migrations and functions were deployed by hand so far);
 `ISEXY_CRON_SECRET` for the daily allowance workflow.
 
-**Stripe account shared with other TAKATAK products?** The webhook fails
-(500, retried by Stripe) any checkout without ISEXY's server-written
-`metadata.user_id`, as main's v6 does; a shared account would then keep
-failing other products' events on the ISEXY endpoint. If the account is
-shared, give ISEXY its own endpoint scope or account before going live.
+**Stripe account shared with other TAKATAK products?** Safe since 2026-12-31:
+every ISEXY sale carries `metadata.app = "isexy"` and the webhook answers 200
+and does nothing for any checkout or subscription without it. Deploy the
+webhook and the four checkout functions together.
 
 Stripe webhook endpoint `.../functions/v1/isexy-stripe-webhook` with events
 `checkout.session.completed`, `checkout.session.async_payment_succeeded`,

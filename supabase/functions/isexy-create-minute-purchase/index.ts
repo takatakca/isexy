@@ -38,7 +38,7 @@ serve(async (req) => {
       const priceId = isexyEnv("STRIPE_PRICE_CHAT_1MO");
       if (!priceId) return json({ error: "The chat subscription is not available yet.", code: "price_missing" }, 503);
       const customerId = await ensureStripeCustomerId(stripe, member);
-      const metadata = { user_id: member.id, profile_id: member.id, package_id: "chat_1mo", type: "chat_sub", plan_months: "1" };
+      const metadata = { app: "isexy", user_id: member.id, profile_id: member.id, package_id: "chat_1mo", type: "chat_sub", plan_months: "1" };
       const session = await stripe.checkout.sessions.create({
         customer: customerId,
         line_items: [{ price: priceId, quantity: 1 }],
@@ -64,7 +64,7 @@ serve(async (req) => {
       mode: "payment",
       success_url: isexyAppUrl(`/buy-minutes?checkout=success&package=${encodeURIComponent(packageId)}`),
       cancel_url: isexyAppUrl("/buy-minutes?checkout=cancelled"),
-      metadata: { user_id: member.id, profile_id: member.id, product_id: packageId, package_id: packageId },
+      metadata: { app: "isexy", user_id: member.id, profile_id: member.id, product_id: packageId, package_id: packageId },
     });
 
     return json({ url: session.url });

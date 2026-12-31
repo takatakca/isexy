@@ -5,34 +5,10 @@ import { isexyEnv } from "../_shared/env.ts";
 import { ensureStripeCustomerId } from "../_shared/stripe-customer.ts";
 import { corsHeaders, gateRefusal, json, signedInMember } from "../_shared/payments.ts";
 import { isexyAppUrl } from "../_shared/app-url.ts";
+import { PLAN_DURATIONS, PLAN_TIERS, type PlanDuration, type PlanTier, planPriceId } from "../_shared/plan-prices.ts";
 
-// Plus / Gold / Platinum checkout. Prices are Stripe Price ids set as function
-// secrets (ISEXY_STRIPE_PRICE_<TIER>_<DURATION>, in CAD). The plan itself is
-// applied by isexy-stripe-webhook once Stripe confirms the payment.
-
-const VALID_TIERS = ["plus", "gold", "platinum"] as const;
-const VALID_DURATIONS = ["week", "month", "six_months"] as const;
-
-type Tier = typeof VALID_TIERS[number];
-type Duration = typeof VALID_DURATIONS[number];
-
-const ENV_KEY: Record<Tier, Record<Duration, string>> = {
-  plus: {
-    week: "STRIPE_PRICE_PLUS_WEEK",
-    month: "STRIPE_PRICE_PLUS_MONTH",
-    six_months: "STRIPE_PRICE_PLUS_SIX_MONTHS",
-  },
-  gold: {
-    week: "STRIPE_PRICE_GOLD_WEEK",
-    month: "STRIPE_PRICE_GOLD_MONTH",
-    six_months: "STRIPE_PRICE_GOLD_SIX_MONTHS",
-  },
-  platinum: {
-    week: "STRIPE_PRICE_PLATINUM_WEEK",
-    month: "STRIPE_PRICE_PLATINUM_MONTH",
-    six_months: "STRIPE_PRICE_PLATINUM_SIX_MONTHS",
-  },
-};
+// Plus / Gold / Platinum checkout, in CAD at the prices of _shared/plan-prices.ts.
+// The plan itself is applied by isexy-stripe-webhook once Stripe confirms the payment.
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -47,17 +23,10 @@ serve(async (req) => {
     if (!member) return json({ error: "Not authenticated" }, 401);
 
     const body = await req.json().catch(() => ({}));
-    const tier = body?.tier as Tier;
-    const duration = (body?.duration === "6months" ? "six_months" : body?.duration) as Duration;
-    if (!VALID_TIERS.includes(tier)) return json({ error: "Invalid tier" }, 400);
-    if (!VALID_DURATIONS.includes(duration)) return json({ error: "Invalid duration" }, 400);
-
-    const envKey = ENV_KEY[tier][duration];
-    const priceId = isexyEnv(envKey);
-    if (!priceId) {
-      console.error(`[CREATE-CHECKOUT] Missing Stripe price configuration: ${envKey}`);
-      return json({ error: "This plan is not available yet.", code: "price_missing" }, 503);
-    }
+    const tier = body?.tier as PlanTier;
+    const duration = (body?.duration === "6months" ? "six_months" : body?.duration) as PlanDuration;
+    if (!PLAN_TIERS.includes(tier)) return json({ error: "Invalid tier" }, 400);
+    if (!PLAN_DURATIONS.includes(duration)) return json({ error: "Invalid duration" }, 400);
 
     const db = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
@@ -71,6 +40,20 @@ serve(async (req) => {
       .maybeSingle();
     if (!profile?.id) return json({ error: "Finish your profile first." }, 400);
 
+    // A second checkout would start a second subscription and bill both: a
+    // paying member changes plan from My Subscription.
+    const { data: current, error: currentError } = await db
+      .from("subscriptions")
+      .select("id")
+      .eq("profile_id", profile.id)
+      .not("stripe_subscription_id", "is", null)
+      .in("status", ["active", "trialing", "past_due"])
+      .limit(1);
+    if (currentError) throw new Error("Your current plan could not be checked. Please try again.");
+    if (current?.length) {
+      return json({ error: "You already have a plan. Change it from My Subscription.", code: "already_subscribed" }, 409);
+    }
+
     // First-week offer: weekly plans, members who never subscribed, and only
     // when the owner created the Stripe coupon (ISEXY_STRIPE_COUPON_FIRST_WEEK).
     const coupon = isexyEnv("STRIPE_COUPON_FIRST_WEEK");
@@ -83,7 +66,11 @@ serve(async (req) => {
     const stripe = new Stripe(isexyEnv("STRIPE_SECRET_KEY") ?? "", { apiVersion: "2025-08-27.basil" });
     const customerId = await ensureStripeCustomerId(stripe, member);
 
+    const priceId = isexyEnv(`STRIPE_PRICE_${tier.toUpperCase()}_${duration.toUpperCase()}`) ??
+      await planPriceId(stripe, tier, duration);
+
     const metadata: Record<string, string> = {
+      app: "isexy",
       purchase_type: "subscription",
       user_id: member.id,
       profile_id: profile.id,

@@ -1,3 +1,12 @@
+/**
+ * Written by every ISEXY checkout function on its session and subscription.
+ * The Stripe account may be shared with other TAKATAK products (same user
+ * ids): the webhook acknowledges their events and does nothing with them.
+ */
+export function isIsexyObject(metadata: Record<string, string> | null | undefined): boolean {
+  return metadata?.app === "isexy";
+}
+
 // Stripe signs webhook events, but a customer's email is not an identity key.
 // Session metadata is written only by ISEXY checkout handlers after Takatak
 // Auth validation, and must agree with any tagged Stripe customer identity.

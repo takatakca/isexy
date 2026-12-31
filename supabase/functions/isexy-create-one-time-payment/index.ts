@@ -78,6 +78,12 @@ serve(async (req) => {
     const isGift = productId.startsWith("gift_");
     if (!isGift && !CATALOG[productId]) return json({ error: "Invalid productId" }, 400);
 
+    // Donations, top-ups and food for Cuba are on hold (docs/DECISIONS.md 5):
+    // nobody delivers them yet, so opening ISEXY payments must not sell them.
+    if (/^(donation|topup|food)_/.test(productId) && isexyEnv("CUBA_SALES_ENABLED") !== "true") {
+      return json({ error: "This is not available yet.", code: "on_hold" }, 503);
+    }
+
     // Untrusted client metadata never selects a different payer, product,
     // account, entitlement or fulfilment branch.
     let meta: Record<string, string>;
@@ -121,7 +127,7 @@ serve(async (req) => {
       mode: "payment",
       success_url: isexyAppUrl(`${returnPath}?checkout=success`),
       cancel_url: isexyAppUrl(`${returnPath}?checkout=cancelled`),
-      metadata: meta,
+      metadata: { app: "isexy", ...meta },
     });
 
     return json({ url: session.url });

@@ -41,7 +41,7 @@ serve(async (req) => {
       mode: "payment",
       success_url: isexyAppUrl("/buy-credits?checkout=success"),
       cancel_url: isexyAppUrl("/buy-credits?checkout=cancelled"),
-      metadata: { user_id: member.id, profile_id: member.id, product_id: packageId, package_id: packageId },
+      metadata: { app: "isexy", user_id: member.id, profile_id: member.id, product_id: packageId, package_id: packageId },
     });
 
     return json({ url: session.url });

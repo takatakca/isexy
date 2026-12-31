@@ -3,7 +3,7 @@ import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "../_shared/supabase.ts";
 import { isexyEnv } from "../_shared/env.ts";
 import { subscriptionPeriod } from "../_shared/payments.ts";
-import { checkoutOwnerId } from "../_shared/stripe-identity.ts";
+import { checkoutOwnerId, isIsexyObject } from "../_shared/stripe-identity.ts";
 
 // Stripe -> ISEXY. Every balance and plan change happens in one SQL function
 // (isexy.fulfill_stripe_payment, apply_stripe_subscription,
@@ -64,6 +64,13 @@ serve(async (req) => {
     return reply({ error: "Invalid signature" }, 400);
   }
 
+  // deno-lint-ignore no-explicit-any
+  const obj = event.data.object as any;
+  if (/^(checkout\.session|customer\.subscription)\./.test(event.type) && !isIsexyObject(obj?.metadata)) {
+    logStep("Not an ISEXY sale, ignored", { type: event.type, id: event.id });
+    return reply({ received: true, ignored: true });
+  }
+
   const db = createClient(
     Deno.env.get("SUPABASE_URL") ?? "",
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
@@ -71,8 +78,6 @@ serve(async (req) => {
   );
 
   // ---- Event log: acknowledge an event only once it was processed ----
-  // deno-lint-ignore no-explicit-any
-  const obj = event.data.object as any;
   const sessionIdForLog = event.type.startsWith("checkout.") ? obj?.id ?? null : null;
   const { data: seen, error: seenError } = await db
     .from("stripe_webhook_events")
